@@ -105,20 +105,46 @@ section("TABLEAU 1 - Spécifications M0-M4", {
           note = paste0("N = ", nrow(d_mod), " villes. FE = effets fixes région académique (13 modalités). ", note_plm))
 })
 
-# ================= TABLEAU 2 : descriptives ======================================
-section("TABLEAU 2 - Descriptives", {
-  vars_m4 <- setdiff(all.vars(formules$M4), c("y", "region_acad"))
-  desc <- data.frame(Variable = var_label(vars_m4),
-                     Moyenne = f2(sapply(d_mod[vars_m4], mean, na.rm = TRUE)),
-                     `Écart-type` = f2(sapply(d_mod[vars_m4], sd, na.rm = TRUE)),
-                     Min = f2(sapply(d_mod[vars_m4], min, na.rm = TRUE)),
-                     Médiane = f2(sapply(d_mod[vars_m4], median, na.rm = TRUE)),
-                     Max = f2(sapply(d_mod[vars_m4], max, na.rm = TRUE)), stringsAsFactors = FALSE)
-  # PATCH v3 : en-têtes explicites (sinon check.names produit "Écart.type")
-  tex_tab(desc, c("Variable", "Moyenne", "Écart-type", "Min", "Médiane", "Max"), "lrrrrr",
-          "Statistiques descriptives (variables de M4)", "tab:desc",
-          note = paste0("N = ", nrow(d_mod), " villes. ", note_plm))
+# ============ TABLE 2 : descriptives (RAW UNITS, before centering/scaling) ========
+section("TABLE 2 - Descriptives (raw units, before scale)", {
+  # mapping z -> raw column (same names as Code 2c / Rendu4)
+  raw_map <- c(z_theil = "theil_revenu", z_moran = "moran_I_rev",
+               z_exposition_riches = "exposition_riches", z_polarisation = "polarisation")
+  raw_lab <- c(theil_revenu = "Theil $T_c$", moran_I_rev = "Moran $I_c$",
+               exposition_riches = "Exposure $P_{xx,c}$", polarisation = "Wolfson $W_c$")
+  
+  vars_m4  <- setdiff(all.vars(formules$M4), c("y", "region_acad"))
+  vars_raw <- unname(ifelse(vars_m4 %in% names(raw_map), raw_map[vars_m4], vars_m4))
+  lab_desc <- unname(ifelse(vars_m4 %in% names(raw_map), raw_lab[raw_map[vars_m4]],
+                            var_label(vars_m4)))
+  # safety: if a raw column is missing in d_mod, fall back to the z-score
+  miss <- !vars_raw %in% names(d_mod)
+  if (any(miss)) {
+    vars_raw[miss] <- vars_m4[miss]; lab_desc[miss] <- var_label(vars_m4[miss])
+    cat("!! raw columns missing, keeping z for:", paste(vars_m4[miss], collapse = ", "), "\n")
+  }
+  # check (as in Rendu4): each z must be scale() of its raw column
+  chk <- sapply(names(raw_map), function(z)
+    isTRUE(all.equal(as.numeric(scale(d_mod[[raw_map[z]]])), d_mod[[z]], tolerance = 1e-6)))
+  if (!all(chk)) cat("!! z != scale(raw) for:", paste(names(chk)[!chk], collapse = ", "), "\n")
+  
+  # (optional) add y as first row — comment out if you prefer to exclude it
+  vars_raw <- c("y", vars_raw); lab_desc <- c("$y$ (nb private collèges)", lab_desc)
+  
+  desc <- data.frame(Variable = lab_desc,
+                     Mean = f2(sapply(d_mod[vars_raw], mean, na.rm = TRUE)),
+                     SD   = f2(sapply(d_mod[vars_raw], sd,   na.rm = TRUE)),
+                     Min  = f2(sapply(d_mod[vars_raw], min,  na.rm = TRUE)),
+                     Median = f2(sapply(d_mod[vars_raw], median, na.rm = TRUE)),
+                     Max  = f2(sapply(d_mod[vars_raw], max,  na.rm = TRUE)), stringsAsFactors = FALSE)
+  tex_tab(desc, c("Variable", "Mean", "SD", "Min", "Median", "Max"), "lrrrrr",
+          "Descriptive statistics (raw units, before centering and scaling)", "tab:desc",
+          note = paste0("N = ", nrow(d_mod), " cities. Segregation indices in raw units ",
+                        "(Theil $\\geq 0$, Moran $\\in[-1,1]$, $P_{xx}\\in[0.25,1]$, $W\\geq 0$): ",
+                        "in models M0--M4 they enter as z-scores, so coefficients are per +1 SD. ",
+                        "Paris, Lyon and Marseille merged into single cities (75056 / 69123 / 13055)."))
 })
+
 
 # ================= TABLEAU 3 : distribution de y ================================
 section("TABLEAU 3 - Distribution de y", {
