@@ -133,7 +133,7 @@ region_academique <- c(
   "besancon"="bourgogne_franche_comte", "dijon"="bourgogne_franche_comte",
   "rennes"="bretagne",
   "orleanstours"="centre_val_de_loire",
-  "corse"="corse",
+  "corse"="provence_alpes_cote_azur",        # <- FUSION : Corse (3 villes) rattachée à PACA
   "nancymetz"="grand_est", "reims"="grand_est", "strasbourg"="grand_est",
   "amiens"="hauts_de_france", "lille"="hauts_de_france",
   "creteil"="ile_de_france", "paris"="ile_de_france", "versailles"="ile_de_france",
@@ -315,6 +315,7 @@ m_hp   <- tryCatch(hurdle(f_hurdle, data = d_mod, dist = "poisson", zero.dist = 
                    error = function(e) { message("Hurdle Poisson : ", e$message); NULL })
 if (!is.null(m_hnb)) { cat("\n=== HURDLE NB ===\n"); print(summary(m_hnb)) }
 if (!is.null(m_zinb)) { cat("\n=== ZINB ===\n"); print(summary(m_zinb)) }
+if (!is.null(m_hp)) { cat("\n=== HURDLE POISSON ===\n"); print(summary(m_hp)) }
 
 # ---------------------------------------------------------------------
 # 9. COMPARAISON
