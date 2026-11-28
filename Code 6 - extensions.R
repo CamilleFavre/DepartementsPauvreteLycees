@@ -689,6 +689,65 @@ vuong_rob$wild_block <- wild_boot_v(cl_block)
 
 print(vuong_rob)
 
+# ============ CT cluster-robust (corrigé) ============
+# ---- CT cluster-robust, version finale (standalone) ----
+library(sandwich); library(lmtest)
+DOSSIER_OUT <- "C:/Users/camil/Documents/DepartementsPauvreteLycees"   # adapte si besoin
+
+charg <- readRDS(file.path(DOSSIER_OUT, "modeles_comptage.rds"))
+d_mod <- charg$d_mod; m_p <- charg$modeles$Poisson
+ck4   <- tryCatch(readRDS(file.path(DOSSIER_OUT, "code7_4_spatial.rds")), error = function(e) NULL)
+bloc  <- if (!is.null(ck4) && !is.null(ck4$bloc) && length(ck4$bloc) == nrow(d_mod)) ck4$bloc else NULL
+
+aux_df <- data.frame(y = d_mod$y, mu = as.numeric(fitted(m_p)))
+aux_df$aux <- with(aux_df, ((y - mu)^2 - y) / mu)     # toujours divisé par mu
+aux_nb2 <- lm(aux ~ 0 + mu, data = aux_df)            # trafo = 2 (NB2) -> z attendu -0.686
+aux_nb1 <- lm(aux ~ 0 + 1,  data = aux_df)            # trafo = 1 (NB1) -> z attendu -3.779
+
+# dans ct_robust : UN SEUL coefficient -> index 1 partout (plus [2])
+ct_robust <- function(aux, cl, B = 2000) {
+  cl <- as.character(cl)
+  if (length(cl) != nrow(aux$model)) return(NULL)
+  G  <- length(unique(cl))
+  cf <- coef(aux); V0 <- vcov(aux)          # 1 seul coefficient -> index 1
+  b1 <- cf[1]; se1 <- sqrt(V0[1, 1])
+  z_iid <- b1 / se1
+  p_iid <- 2 * pt(-abs(z_iid), df = aux$df.residual)
+  ctC <- tryCatch(coeftest(aux, vcov. = vcovCL(aux, cluster = cl, type = "HC1")),
+                  error = function(e) NULL)
+  z_cl <- if (!is.null(ctC) && nrow(ctC) >= 1) unname(ctC[1, 3]) else NA_real_
+  p_cl <- if (!is.null(ctC) && nrow(ctC) >= 1) unname(ctC[1, 4]) else NA_real_
+  # scores par cluster, version simple et robuste :
+  x1 <- model.matrix(aux)[, 1]             # n-vector (mu pour NB2, 1 pour NB1)
+  e  <- residuals(aux)
+  Ug <- as.numeric(tapply(x1 * e, cl, sum)) # vecteur de longueur G
+  V  <- V0[1, 1]; t0 <- b1 / sqrt(V)
+  set.seed(2026)
+  W  <- matrix(sample(c(-1, 1), G * B, replace = TRUE), nrow = G)   # G x B
+  tb <- as.numeric(t(W) %*% Ug) / sqrt(V)   # B x G %*% G -> vecteur B (PAS [2,] !)
+  data.frame(z_iid = z_iid, p_iid = p_iid, z_cl = z_cl, p_cl = p_cl,
+             p_wild = mean(abs(tb) >= abs(t0)), G = G)
+}
+
+safe_ct <- function(...) tryCatch(ct_robust(...), error = function(e) {
+  message("ct_robust KO : ", conditionMessage(e)); NULL })
+
+clusters <- list(dept = as.character(d_mod$dept),
+                 region_acad = as.character(d_mod$region_acad))
+if (!is.null(bloc)) clusters$bloc <- as.character(bloc)
+
+lst <- list("NB1 (g=mu)" = aux_nb1, "NB2 (g=mu^2)" = aux_nb2)
+rows <- list()
+for (nm in names(lst)) for (cn in names(clusters)) {
+  r <- safe_ct(lst[[nm]], clusters[[cn]])
+  if (!is.null(r)) rows[[length(rows) + 1]] <- cbind(trafo = nm, cluster = cn, r)
+}
+ct_rob <- do.call(rbind, rows)
+print(ct_rob, digits = 3)
+
+# validation : z_iid de NB2 doit être ≈ -0.686 (p ≈ 0.754), comme dispersiontest(m_p, trafo = 2)
+# sauvegarde : saveRDS(ct_rob, file.path(DOSSIER_OUT, "ct_rob.rds"))
+
 
 # ---------------------------------------------------------------------
 # 5. SAUVEGARDE FINALE (étendue : tous les champs spatiaux, y compris IDW et hurdle)
@@ -705,6 +764,7 @@ saveRDS(list(tab_spec = tab_spec, tab_boot = tab_boot, tab_mc = tab_mc, tab_cv =
              err_sp_hurd = err_sp_hurd, err_rd_hurd = err_rd_hurd,
              mae_sp_pois = mae_sp_pois, mae_rd_pois = mae_rd_pois,   # <-- AJOUT : MAE
              mae_sp_hurd = mae_sp_hurd, mae_rd_hurd = mae_rd_hurd,   # <-- AJOUT : MAE
+             ct_rob = ct_rob,
              boot_diff = boot_diff, boot_moran = boot_moran,
              mc_raw = list(pois = mc_pois_dgp, nb = mc_nb_dgp),
              PARAM = PARAM, beta_star = beta_star),

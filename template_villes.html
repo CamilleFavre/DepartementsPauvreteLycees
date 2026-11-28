@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Villes M4 — 925 villes, carreaux Filosofi, indicateurs, prédictions</title>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --ink:#1a1a2e; --mut:#6b7280; --acc:#2c7fb8; --acc2:#B4562A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:10; background:#1f2a44; color:#fff; padding:10px 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  #search { flex:1; min-width:240px; padding:8px 12px; border-radius:6px; border:none; font-size:14px; }
+  #count { font-size:12px; color:#cbd5e1; }
+  #app { display:flex; height:calc(100vh - 53px); }
+  #list { width:300px; overflow-y:auto; background:var(--panel); border-right:1px solid #e5e7eb; padding:6px; }
+  button.city { display:flex; width:100%; gap:8px; align-items:baseline; padding:6px 8px; border:none; background:none; cursor:pointer; text-align:left; border-radius:6px; font-size:13px; }
+  button.city:hover { background:#eef4fb; }
+  button.city.sel { background:#dbeafe; }
+  button.city .nm { flex:1; }
+  button.city .cd { color:var(--mut); font-size:11px; }
+  button.city .yy { color:var(--acc2); font-size:11px; font-weight:600; }
+  #panel { flex:1; overflow-y:auto; padding:18px 22px; }
+  .hint { color:var(--mut); }
+  .card { background:var(--panel); border:1px solid #e5e7eb; border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  .card h3 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--acc); }
+  .meta { display:flex; flex-wrap:wrap; gap:8px 22px; font-size:13px; color:var(--mut); margin-top:6px; }
+  .meta b { color:var(--ink); }
+  #map { width:100%; max-width:640px; background:#fbfbfc; border:1px solid #eee; border-radius:8px; }
+  .legend { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--mut); margin-top:6px; flex-wrap:wrap; }
+  .legend .grad { width:220px; height:12px; border-radius:3px; }
+  table.ind { width:100%; border-collapse:collapse; font-size:13px; }
+  table.ind td { padding:7px 6px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
+  .dist { position:relative; height:34px; background:#f3f4f6; border-radius:5px; display:flex; align-items:flex-end; overflow:hidden; }
+  .dist .bin { flex:1; background:#c7d8ea; }
+  .dist .mark { position:absolute; top:0; bottom:0; width:3px; background:var(--acc2); }
+  .pct { font-weight:600; color:var(--acc2); white-space:nowrap; }
+  .bars { display:flex; flex-direction:column; gap:6px; font-size:13px; }
+  .bar-row { display:grid; grid-template-columns:130px 1fr 70px; gap:8px; align-items:center; }
+  .bar-track { background:#f3f4f6; border-radius:5px; height:20px; position:relative; }
+  .bar-fill { height:100%; border-radius:5px; background:var(--acc); }
+  .bar-fill.obs { background:#111827; }
+  .val { text-align:right; font-variant-numeric:tabular-nums; }
+  table.ctrl { font-size:13px; border-collapse:collapse; }
+  table.ctrl td { padding:3px 14px 3px 0; }
+  table.ctrl td:first-child { color:var(--mut); }
+  #partSel { padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; font-size:13px; margin-bottom:10px; }
+  .wfsum { font-size:13px; margin-top:8px; background:#f0f7ff; border:1px solid #cfe3f5; border-radius:8px; padding:8px 12px; }
+  .wfsum b { color:#1f2a44; }
+  .contrib-note { font-size:11px; color:var(--mut); margin-top:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Micrometrics — 925 villes (M4)</h1>
+  <input id="search" type="search" placeholder="Rechercher une ville ou un code INSEE…" autofocus>
+  <span id="count"></span>
+</header>
+<div id="app">
+  <aside id="list"></aside>
+  <main id="panel"><p class="hint">Cliquez sur une ville (ou recherchez-la) : s'affichent alors ses carreaux Filosofi 200 m, ses 4 indicateurs de ségrégation avec leur place dans la distribution des 925 villes, la décomposition de la prédiction par paramètre, et les collèges privés observés vs prédits.</p></main>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+
+const PALETTE = ['#3b6ea5','#6baed6','#9ecae1','#c6dbef','#e8f0e2','#fee8c8','#fdbb84','#fc8d59','#e34a33','#b2182b']; // décile 0 (pauvre) -> 9 (riche)
+const INDS = [
+  {k:'t', label:'Theil T — niveau global d\u2019inégalité'},
+  {k:'m', label:'Moran I — ségrégation spatiale'},
+  {k:'e', label:'Exposition Pxx — concentration des riches'},
+  {k:'w', label:'Polarisation W (Wolfson)'}
+];
+const VARS = [
+  {k:'z_theil', l:'Theil (z)'},
+  {k:'z_moran', l:'Moran I (z)'},
+  {k:'z_exposition_riches', l:'Exposition Pxx (z)'},
+  {k:'z_polarisation', l:'Polarisation W (z)'},
+  {k:'log_pop', l:'log population'},
+  {k:'log_rev', l:'log revenu moyen'},
+  {k:'taux_pauv_commune', l:'taux pauvreté (%)'},
+  {k:'nb_colleges_publics', l:'collèges publics'},
+  {k:'dist_college_public_km', l:'dist. collège public (km)'},
+  {k:'nb_prives_5km_autres', l:'privés < 5 km'}
+];
+const PARTS = [
+  {k:'pois_count',   l:'Poisson M4 — prédicteur linéaire (log μ)'},
+  {k:'hurdle_count', l:'Hurdle-Pois — partie count (log μ)'},
+  {k:'hurdle_zero',  l:'Hurdle-Pois — partie zéro (logit de π = P(y=0))'}
+];
+const norm = s => (s==null?'':String(s)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmt = (x,d) => (x==null||!isFinite(x)) ? '—' : Number(x).toLocaleString('fr-FR',{minimumFractionDigits:d, maximumFractionDigits:d});
+
+function renderList(q){
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  const f = norm(q);
+  const sel = DATA.cities.filter(c => !f || norm(c.n).includes(f) || String(c.c).includes(f));
+  sel.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'city' + (c.c===DATA._sel ? ' sel' : '');
+    b.innerHTML = '<span class="nm">'+esc(c.n)+'</span><span class="cd">'+c.c+'</span><span class="yy">y='+c.y+'</span>';
+    b.onclick = () => select(c.c);
+    list.appendChild(b);
+  });
+  document.getElementById('count').textContent = sel.length + ' / ' + DATA.cities.length + ' villes';
+}
+
+function hist(key, pct){
+  const v = DATA.dists[key];
+  const min = Math.min.apply(null,v), max = Math.max.apply(null,v);
+  const B = 40, counts = new Array(B).fill(0);
+  v.forEach(x => { let i = Math.floor((x-min)/(max-min+1e-12)*B); if(i>=B)i=B-1; counts[i]++; });
+  const mx = Math.max.apply(null,counts);
+  const d = document.createElement('div'); d.className='dist';
+  counts.forEach(c => { const b=document.createElement('div'); b.className='bin'; b.style.height = (c/mx*100)+'%'; d.appendChild(b); });
+  const m = document.createElement('div'); m.className='mark'; m.style.left = 'calc('+pct+'% - 1px)'; m.title='percentile '+pct;
+  d.appendChild(m);
+  return d;
+}
+
+// ---------- waterfall : contribution de chaque paramètre au prédicteur linéaire ----------
+function computeParts(partKey, c){
+  const coefs = DATA.coefs[partKey] || {};
+  const parts = [{l:'Intercept', v:(coefs['(Intercept)']||0), kind:'base'}];
+  VARS.forEach(v => {
+    const b = coefs[v.k];
+    if (b != null && c.x[v.k] != null && isFinite(c.x[v.k])) {
+      const contrib = b * c.x[v.k];
+      parts.push({l:v.l, v:contrib, kind:(contrib>=0?'pos':'neg'), xval:c.x[v.k], beta:b});
+    }
+  });
+  const fe = coefs['region_acad'+c.reg];
+  if (fe != null) parts.push({l:'FE '+c.reg, v:fe, kind:(fe>=0?'pos':'neg')});
+  return parts;
+}
+function waterfallSVG(parts, totalLabel){
+  let cum = 0;
+  const bars = parts.map(p => { const s0 = cum; cum += p.v; return {l:p.l, s:s0, e:cum, v:p.v, kind:p.kind, xval:p.xval, beta:p.beta}; });
+  const total = cum;
+  bars.push({l:totalLabel, s:0, e:total, v:total, kind:'total'});
+  const W=860, H=320, padL=56, padR=12, padT=16, padB=96;
+  const vals = [0];
+  bars.forEach(b => { vals.push(b.s, b.e); });
+  let mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  if (mx - mn < 1e-9) { mx = mn + 1; }
+  const pad = (mx - mn) * 0.08; mn -= pad; mx += pad;
+  const y = v => padT + (mx - v) / (mx - mn) * (H - padT - padB);
+  const n = bars.length, slot = (W - padL - padR) / n, bw = Math.max(8, slot * 0.72);
+  let s = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:880px;background:#fbfbfc;border:1px solid #eee;border-radius:8px">';
+  for (let i = 0; i <= 4; i++) {
+    const v = mn + (mx - mn) * i / 4, yy = y(v);
+    s += '<line x1="'+padL+'" y1="'+yy+'" x2="'+(W-padR)+'" y2="'+yy+'" stroke="#e5e7eb"/>';
+    s += '<text x="'+(padL-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#6b7280">'+fmt(v,2)+'</text>';
+  }
+  const xs = [];
+  bars.forEach((b, i) => { xs.push(padL + i*slot + (slot-bw)/2); });
+  let prevE = null, prevX = null;
+  bars.forEach((b, i) => {
+    const x = xs[i];
+    const yTop = y(Math.max(b.s, b.e)), h = Math.max(Math.abs(y(b.s) - y(b.e)), 1);
+    const fill = b.kind==='total' ? '#1f2a44' : b.kind==='base' ? '#9ca3af' : (b.v >= 0 ? '#2e7d32' : '#c62828');
+    const tip = b.kind==='total'
+      ? b.l + ' = ' + fmt(b.v, 3)
+      : b.l + ' : β=' + fmt(b.beta,3) + (b.xval!=null ? ' × x=' + fmt(b.xval,3) : '') + ' → contribution ' + fmt(b.v,3) + ' (cumul ' + fmt(b.e,3) + ')';
+    s += '<rect x="'+x+'" y="'+yTop+'" width="'+bw+'" height="'+h+'" fill="'+fill+'"><title>'+esc(tip)+'</title></rect>';
+    if (prevE != null) s += '<line x1="'+prevX+'" y1="'+y(prevE)+'" x2="'+x+'" y2="'+y(prevE)+'" stroke="#9ca3af" stroke-dasharray="3,2"/>';
+    s += '<text x="'+(x+bw/2)+'" y="'+(H-padB+14)+'" text-anchor="end" font-size="10" fill="#374151" transform="rotate(-33 '+(x+bw/2)+' '+(H-padB+14)+')">'+esc(b.l)+'</text>';
+    prevE = b.e; prevX = x + bw;
+  });
+  s += '<line x1="'+padL+'" y1="'+y(0)+'" x2="'+(W-padR)+'" y2="'+y(0)+'" stroke="#6b7280"/>';
+  s += '</svg>';
+  return {svg:s, total:total};
+}
+
+function renderWaterfall(c){
+  const sel = document.getElementById('partSel');
+  const key = sel.value;
+  const parts = computeParts(key, c);
+  const isZero = (key === 'hurdle_zero');
+  const wf = waterfallSVG(parts, isZero ? 'logit(π)' : 'log μ');
+  let sum = '';
+  if (key === 'pois_count') {
+    const mu = Math.exp(wf.total);
+    sum = 'log μ = <b>'+fmt(wf.total,3)+'</b> → μ = e^(log μ) = <b>'+fmt(mu,3)+'</b> collèges privés prédits (Poisson M4 ; prédiction affichée : '+fmt(c.preds.pois,3)+') — observé y = <b>'+c.y+'</b>.';
+  } else if (key === 'hurdle_count') {
+    const mu = Math.exp(wf.total);
+    const muzt = mu / (1 - Math.exp(-mu));
+    sum = 'log μ = <b>'+fmt(wf.total,3)+'</b> → μ = <b>'+fmt(mu,3)+'</b>, moyenne tronquée à zéro μ/(1−e^(−μ)) = <b>'+fmt(muzt,3)+'</b>.';
+  } else {
+    const pi = 1 / (1 + Math.exp(-wf.total));
+    const hc = computeParts('hurdle_count', c);
+    let tot = 0; hc.forEach(p => tot += p.v);
+    const mu = Math.exp(tot), muzt = mu / (1 - Math.exp(-mu));
+    sum = 'logit(π) = <b>'+fmt(wf.total,3)+'</b> → π = P(y=0) = <b>'+fmt(pi,3)+'</b> → E[y] hurdle = (1−π)·μ/(1−e^(−μ)) = <b>'+fmt((1-pi)*muzt,3)+'</b> (prédiction affichée : '+fmt(c.preds.hurdle_pois,3)+') — observé y = <b>'+c.y+'</b>.';
+  }
+  document.getElementById('wf').innerHTML = wf.svg;
+  document.getElementById('wfsum').innerHTML = sum
+    + '<div class="contrib-note">Vert = le paramètre pousse la prédiction à la hausse, rouge à la baisse. Survolez une barre pour voir β, la valeur x de la ville et la contribution β·x. L\u2019intercept et la FE régionale sont des constantes pour la ville.</div>';
+}
+
+function select(code){
+  DATA._sel = code;
+  renderList(document.getElementById('search').value);
+  const c = DATA.cities.find(x => x.c===code); if(!c) return;
+  const p = document.getElementById('panel');
+
+  let html = '<div class="card"><h3>'+esc(c.n)+' <small style="color:#6b7280">('+c.c+')</small></h3>'
+    + '<div class="meta"><span>Département : <b>'+esc(c.dep)+'</b></span><span>Académie : <b>'+esc(c.aca)+'</b></span>'
+    + '<span>Région académique : <b>'+esc(c.reg)+'</b></span><span>Population : <b>'+fmt(c.pop,0)+'</b></span>'
+    + '<span>Carreaux 200 m : <b>'+c.cells.length+'</b></span></div></div>';
+
+  // ---- carte des carreaux ----
+  const cells = c.cells;
+  const maxdx = Math.max.apply(null, cells.map(x=>x[0]))+1;
+  const maxdy = Math.max.apply(null, cells.map(x=>x[1]))+1;
+  const s = Math.max(2, Math.min(Math.floor(620/maxdx), Math.floor(440/maxdy), 16));
+  const W = maxdx*s, H = maxdy*s;
+  let rects = '';
+  cells.forEach(cl => {
+    const fill = cl[2]>=0 ? PALETTE[cl[2]] : '#d1d5db';
+    const tip = 'revenu moyen : ' + (cl[3]==null?'n.d.':fmt(cl[3],0)+' €') + ' — pop : ' + (cl[4]==null?'n.d.':fmt(cl[4],0));
+    rects += '<rect x="'+(cl[0]*s)+'" y="'+(cl[1]*s)+'" width="'+s+'" height="'+s+'" fill="'+fill+'"><title>'+tip+'</title></rect>';
+  });
+  const g = 'linear-gradient(90deg,'+PALETTE.join(',')+')';
+  html += '<div class="card"><h3>Carreaux Filosofi 200 m de la ville (arrondissements agrégés : Paris 75056, Lyon 69123, Marseille 13055)</h3>'
+    + '<svg id="map" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+rects+'</svg>'
+    + '<div class="legend"><span>pauvre</span><div class="grad" style="background:'+g+'"></div><span>riche</span>'
+    + '<span>(déciles nationaux du revenu moyen par carreau : min '+fmt(DATA.rev.min,0)+' € — médiane '+fmt(DATA.rev.med,0)+' € — max '+fmt(DATA.rev.max,0)+' € ; gris = revenu non renseigné)</span></div></div>';
+
+  // ---- indicateurs ----
+  html += '<div class="card"><h3>Indicateurs de ségrégation (modèle M4) et place dans la distribution des 925 villes</h3><table class="ind">';
+  INDS.forEach(ind => {
+    const o = c.ind[ind.k];
+    const top = Math.max(0, Math.round(100-o.p));
+    html += '<tr><td style="width:34%">'+ind.label+'</td><td style="width:12%"><b>'+fmt(o.v,3)+'</b></td>'
+      + '<td style="width:14%" class="pct">P'+fmt(o.p,0)+' <span style="color:#6b7280;font-weight:400">(top '+top+' %)</span></td>'
+      + '<td></td></tr>';
+  });
+  html += '</table><div id="hists"></div></div>';
+
+  // ---- contrôles ----
+  const ct = c.ctrl;
+  html += '<div class="card"><h3>Contrôles (M4)</h3><table class="ctrl"><tr>'
+    + '<td>log population</td><td><b>'+fmt(ct.lp,2)+'</b></td><td>log revenu moyen</td><td><b>'+fmt(ct.lr,2)+'</b></td></tr>'
+    + '<tr><td>taux de pauvreté (%)</td><td><b>'+fmt(ct.tp,1)+'</b></td><td>collèges publics</td><td><b>'+fmt(ct.np,0)+'</b></td></tr>'
+    + '<tr><td>dist. collège public (km)</td><td><b>'+fmt(ct.dp,2)+'</b></td><td>privés &lt; 5 km (autres villes)</td><td><b>'+fmt(ct.p5,0)+'</b></td></tr></table></div>';
+
+  // ---- observé vs prédit ----
+  const preds = DATA.models.map(m => ({l:m.l, v:c.preds[m.k]})).filter(o => o.v!=null);
+  const rows = [{l:'OBSERVÉ y', v:c.y, obs:true}].concat(preds);
+  const mx = Math.max.apply(null, rows.map(r=>r.v)) || 1;
+  html += '<div class="card"><h3>Collèges privés : observé vs prédits</h3><div class="bars">';
+  rows.forEach(r => {
+    html += '<div class="bar-row"><span>'+esc(r.l)+'</span><div class="bar-track"><div class="bar-fill'+(r.obs?' obs':'')+'" style="width:'+(r.v/mx*100)+'%"></div></div><span class="val">'+fmt(r.v, r.v<10?2:1)+'</span></div>';
+  });
+  html += '</div></div>';
+
+  // ---- décomposition de la prédiction (waterfall) ----
+  let selHtml = '<select id="partSel">';
+  PARTS.forEach(pt => { selHtml += '<option value="'+pt.k+'">'+pt.l+'</option>'; });
+  selHtml += '</select>';
+  html += '<div class="card"><h3>Décomposition de la prédiction — contribution de chaque paramètre (β·x)</h3>'
+    + selHtml + '<div id="wf"></div><div id="wfsum" class="wfsum"></div></div>';
+
+  p.innerHTML = html;
+
+  const hd = document.getElementById('hists');
+  INDS.forEach(ind => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:34% 1fr;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:#6b7280';
+    row.innerHTML = '<span>'+ind.label.split('—')[0].trim()+'</span>';
+    row.appendChild(hist(ind.k, c.ind[ind.k].p));
+    hd.appendChild(row);
+  });
+
+  document.getElementById('partSel').addEventListener('change', () => renderWaterfall(c));
+  renderWaterfall(c);
+  window.scrollTo({top:0});
+}
+
+document.getElementById('search').addEventListener('input', e => renderList(e.target.value));
+renderList('');
+if (DATA.cities.length) select(DATA.cities[0].c);
+</script>
+</body>
+</html>

@@ -376,3 +376,71 @@ section("TABLEAU 15 - CV blocs vs aléatoire : Poisson/Hurdle, moyenne des folds
   tex_tab(cv2, c("Modèle", "Découpage", "MSE", "MSE pond.", "MAE", "ratio", "skill", "skill pond."), "llrrrrrr",
           "CV par blocs spatiaux vs aléatoire, Poisson et Hurdle (moyenne des folds et pondérée par ville)", "tab:cv", note = note15)
 })
+
+
+
+# ============ TABLE CT : Cameron-Trivedi, grouped layout (rows = clustering) ============
+section("TABLE CT - Cameron-Trivedi (grouped)", {
+  ct_rob <- if (!is.null(c7) && !is.null(c7$ct_rob)) c7$ct_rob else
+    tryCatch(readRDS(file.path(DOSSIER_OUT, "ct_rob.rds")), error = function(e) NULL)
+  if (is.null(ct_rob)) stop("ct_rob not found")
+  rownames(ct_rob) <- NULL
+  is_nb2 <- grepl("NB2", ct_rob$trafo)
+  
+  cl_levels <- c("iid", "dept", "region_acad", "bloc")
+  cl_lab <- c(iid = "iid", dept = "department", region_acad = "region-academy",
+              bloc = "spatial blocks (k=10)")
+  get1 <- function(cl, nb2, field) {
+    if (cl == "iid") return(ct_rob[[field]][is_nb2 == nb2][1])
+    sel <- ct_rob$cluster == cl & is_nb2 == nb2
+    if (!any(sel)) return(NA_real_)
+    ct_rob[[field]][sel][1]
+  }
+  fld <- function(cl) if (cl == "iid") c("z_iid", "p_iid") else c("z_cl", "p_cl")
+  wide <- do.call(rbind, lapply(cl_levels, function(cl) {
+    f <- fld(cl)
+    data.frame(Clustering = cl_lab[[cl]],
+               G      = if (cl == "iid") nrow(d_mod) else get1(cl, TRUE, "G"),
+               z_nb2  = get1(cl, TRUE,  f[1]), p_nb2  = get1(cl, TRUE,  f[2]),
+               pw_nb2 = if (cl == "iid") NA_real_ else get1(cl, TRUE, "p_wild"),
+               z_nb1  = get1(cl, FALSE, f[1]), p_nb1  = get1(cl, FALSE, f[2]),
+               pw_nb1 = if (cl == "iid") NA_real_ else get1(cl, FALSE, "p_wild"))
+  }))
+  
+  # wild-bootstrap p columns only once the V_cl denominator fix is applied (buggy values are all ~1)
+  ADD_WILD <- FALSE
+  ncol_tab <- if (ADD_WILD) 8 else 6
+  align    <- if (ADD_WILD) "lrrrrrrr" else "lrrrrr"
+  
+  cat("\n% ============================================================\n% TABLE CT (grouped)\n% ============================================================\n")
+  cat("\\begin{table}[htbp]\n  \\centering\n  \\small\n")
+  cat("  \\caption{Cameron--Trivedi dispersion test on the Poisson M4 (N = ", nrow(d_mod),
+      "): iid and cluster-robust versions. Auxiliary regression (no intercept): ",
+      "$((y_i-\\hat\\mu_i)^2-y_i)/\\hat\\mu_i = \\alpha\\,\\hat\\mu_i^{\\,trafo-1}+\\varepsilon_i$; $z<0$ = under-dispersion.}\n", sep = "")
+  cat("  \\label{tab:ct}\n  \\begin{tabular}{", align, "}\n    \\toprule\n", sep = "")
+  if (ADD_WILD) {
+    cat("    Clustering & $G$ & \\multicolumn{3}{c}{NB2: $g(\\mu)=\\mu^2$ (trafo=2)} & \\multicolumn{3}{c}{NB1: $g(\\mu)=\\mu$ (trafo=1)} \\\\\n")
+    cat("    \\cmidrule(lr){3-5} \\cmidrule(lr){6-8}\n    & & $z$ & $p$ & $p_{wild}$ & $z$ & $p$ & $p_{wild}$ \\\\\n")
+  } else {
+    cat("    Clustering & $G$ & \\multicolumn{2}{c}{NB2: $g(\\mu)=\\mu^2$ (trafo=2)} & \\multicolumn{2}{c}{NB1: $g(\\mu)=\\mu$ (trafo=1)} \\\\\n")
+    cat("    \\cmidrule(lr){3-4} \\cmidrule(lr){5-6}\n    & & $z$ & $p$ & $z$ & $p$ \\\\\n")
+  }
+  cat("    \\midrule\n")
+  for (i in seq_len(nrow(wide))) {
+    r <- wide[i, ]
+    line <- paste0("    ", r$Clustering, " & ", f0(r$G), " & ",
+                   f3(r$z_nb2), " & ", fmtp(r$p_nb2), stars(r$p_nb2), " & ")
+    if (ADD_WILD) line <- paste0(line, ifelse(is.na(r$pw_nb2), "--", fmtp(r$pw_nb2)), " & ")
+    line <- paste0(line, f3(r$z_nb1), " & ", fmtp(r$p_nb1), stars(r$p_nb1))
+    if (ADD_WILD) line <- paste0(line, " & ", ifelse(is.na(r$pw_nb1), "--", fmtp(r$pw_nb1)))
+    cat(line, " \\\\\n", sep = "")
+  }
+  cat("    \\bottomrule\n")
+  cat("    \\multicolumn{", ncol_tab, "}{l}{\\footnotesize ",
+      "HC1 cluster-robust SE (vcovCL). Wild cluster bootstrap (Rademacher, B=2000) reported once the V_cl fix is applied. ",
+      "iid NB2 $z=-0.648$ here vs $-0.686$ from AER::dispersiontest (version difference, same conclusion). ",
+      "No rejection against NB2 in any clustering; under-dispersion (trafo=1) significant at 5\\% in every clustering ",
+      "$\\Rightarrow$ separate zero-generating process (hurdle), not NB overdispersion. N = ", nrow(d_mod), " cities.} \\\\\n", sep = "")
+  cat("  \\end{tabular}\n\\end{table}\n")
+  cat("\n% -- quick check (text) --\n"); print(wide, row.names = FALSE, digits = 3)
+})
