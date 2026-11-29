@@ -254,6 +254,87 @@ section("TABLEAU 9 - Fréquences observées vs prédites", {
                         " ; par Poisson : ", f0(z_pois), "."))
 })
 
+# ---------- TABLEAU : prédictions aux quantiles de Moran I (M4) ----------
+vars_ctrl <- c("z_theil","z_exposition_riches","z_polarisation","log_pop","log_rev",
+               "taux_pauv_commune","nb_colleges_publics","dist_college_public_km","nb_prives_5km_autres")
+nd  <- as.data.frame(t(sapply(d_mod[, vars_ctrl], median)))
+nd$region_acad <- factor(levels(d_mod$region_acad)[1], levels = levels(d_mod$region_acad))
+zm  <- quantile(d_mod$z_moran, c(0, .25, .5, .75, 1), na.rm = TRUE)
+ndg <- nd[rep(1, length(zm)), ]; ndg$z_moran <- zm
+
+pred_pois   <- predict(m_p, newdata = ndg, type = "response")                 # E[y] Poisson M4
+pred_hurdle <- predict(modeles$Hurdle_Pois, newdata = ndg, type = "response")  # E[y] Hurdle
+
+# P(y>0) du hurdle, calculée à la main (predict(type="prob") bugué avec newdata)
+# partie zéro : P(y>0) = F(z'γ) = plogis(eta0),  P(y=0) = F(-z'γ)
+h    <- modeles$Hurdle_Pois
+co   <- coef(h)
+bz   <- co[grepl("^zero_", names(co))]; names(bz) <- sub("^zero_", "", names(bz))
+xv   <- setdiff(all.vars(formules$M4), "y")
+Xndg <- model.matrix(reformulate(xv), data = ndg)
+Xmod <- model.matrix(reformulate(xv), data = d_mod)
+eta0     <- as.vector(Xndg %*% bz[colnames(Xndg)])          # z'γ aux quantiles de Moran
+pred_pos <- plogis(eta0)                                    # P(y > 0)
+cat("check P(y>0) moyen sur d_mod =",
+    round(mean(plogis(as.vector(Xmod %*% bz[colnames(Xmod)]))), 3), "(attendu ~0.609)\n")
+
+raw_I <- mean(d_mod$moran_I_rev) + sd(d_mod$moran_I_rev) * zm  # z -> brut
+
+cat("\n% ============================================================\n")
+cat("% TABLEAU : prédictions aux quantiles de Moran I (M4)\n")
+cat("% ============================================================\n")
+cat("\\begin{table}[htbp]\n  \\centering\n  \\small\n")
+cat("  \\caption{Predicted number of private collèges at quantiles of Moran's $I$ (controls at their median, region-academy FE at the reference level).}\n")
+cat("  \\label{tab:pred}\n  \\begin{tabular}{lrrrr}\n    \\toprule\n")
+cat("    Moran $I$ (z) & raw $I$ & $\\widehat{E[y]}$ Poisson & $\\widehat{E[y]}$ Hurdle & $\\widehat{P}(y>0)$ \\\\\\\\\n")
+cat("    \\midrule\n")
+for (k in seq_along(zm))
+  cat(sprintf("    %.2f & %.2f & %.2f & %.2f & %.3f \\\\\\\\\n",
+              zm[k], raw_I[k], pred_pois[k], pred_hurdle[k], pred_pos[k]))
+cat("    \\bottomrule\n  \\end{tabular}\n\\end{table}\n")
+
+
+# ---------- TABLEAU : prédictions aux quantiles de la polarisation W (M4) ----------
+vars_ctrl <- c("z_theil","z_moran","z_exposition_riches","log_pop","log_rev",
+               "taux_pauv_commune","nb_colleges_publics","dist_college_public_km",
+               "nb_prives_5km_autres")          # z_polarisation varie -> hors des contrôles
+nd  <- as.data.frame(t(sapply(d_mod[, vars_ctrl], median)))
+nd$region_acad <- factor(levels(d_mod$region_acad)[1], levels = levels(d_mod$region_acad))
+zw  <- quantile(d_mod$z_polarisation, c(0, .25, .5, .75, 1), na.rm = TRUE)
+ndg <- nd[rep(1, length(zw)), ]; ndg$z_polarisation <- zw
+
+pred_pois   <- predict(m_p, newdata = ndg, type = "response")                 # E[y] Poisson M4
+pred_hurdle <- predict(modeles$Hurdle_Pois, newdata = ndg, type = "response")  # E[y] Hurdle
+
+# P(y>0) du hurdle, calculée à la main (predict(type="prob") bugué avec newdata)
+# partie zéro : P(y>0) = F(z'γ) = plogis(eta0),  P(y=0) = F(-z'γ)
+h    <- modeles$Hurdle_Pois
+co   <- coef(h)
+bz   <- co[grepl("^zero_", names(co))]; names(bz) <- sub("^zero_", "", names(bz))
+xv   <- setdiff(all.vars(formules$M4), "y")
+Xndg <- model.matrix(reformulate(xv), data = ndg)
+Xmod <- model.matrix(reformulate(xv), data = d_mod)
+eta0     <- as.vector(Xndg %*% bz[colnames(Xndg)])          # z'γ aux quantiles de W
+pred_pos <- plogis(eta0)                                    # P(y > 0)
+cat("check P(y>0) moyen sur d_mod =",
+    round(mean(plogis(as.vector(Xmod %*% bz[colnames(Xmod)]))), 3), "(attendu ~0.609)\n")
+
+raw_W <- mean(d_mod$polarisation) + sd(d_mod$polarisation) * zw   # z -> brut
+
+cat("\n% ============================================================\n")
+cat("% TABLEAU : prédictions aux quantiles de la polarisation (M4)\n")
+cat("% ============================================================\n")
+cat("\\begin{table}[htbp]\n  \\centering\n  \\small\n")
+cat("  \\caption{Predicted number of private collèges at quantiles of the Wolfson polarization index $W$ (controls at their median, region-academy FE at the reference level).}\n")
+cat("  \\label{tab:predpol}\n  \\begin{tabular}{lrrrr}\n    \\toprule\n")
+cat("    Pol. $W$ (z) & raw $W$ & $\\widehat{E[y]}$ Poisson & $\\widehat{E[y]}$ Hurdle & $\\widehat{P}(y>0)$ \\\\\\\\\n")
+cat("    \\midrule\n")
+for (k in seq_along(zw))
+  cat(sprintf("    %.2f & %.2f & %.2f & %.2f & %.3f \\\\\\\\\n",
+              zw[k], raw_W[k], pred_pois[k], pred_hurdle[k], pred_pos[k]))
+cat("    \\bottomrule\n  \\end{tabular}\n\\end{table}\n")
+
+
 # ================= TABLEAU 10 : AME (4 indices, dont z_moran) ===================
 section("TABLEAU 10 - AME des indicateurs de ségrégation (M4)", {
   ame_num <- function(m, data, var, h = 0.01) {
