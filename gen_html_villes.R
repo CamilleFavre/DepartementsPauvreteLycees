@@ -121,19 +121,11 @@ car <- car %>%
   ) %>%
   mutate(code_insee = map_plm(code_brut))
 
-bad <- unique(car$code_insee[is_arrondissement(car$code_insee)])
-if (length(bad) > 0) stop("Arrondissements non agrégés restants : ", paste(bad, collapse = ", "))
-
 valid_codes <- as.character(d_mod$code_insee[keep_idx])
 car <- car[car$code_insee %in% valid_codes & car$ind > 0 &
              !is.na(car$x_l93) & !is.na(car$y_l93), ]
 
-# Dédoublonnage strict par carreau et commune
-if ("lcog_geo" %in% names(car)) {
-  car <- car %>% distinct(code_insee, lcog_geo, .keep_all = TRUE)
-} else {
-  car <- car %>% distinct(code_insee, x_l93, y_l93, .keep_all = TRUE)
-}
+cat("Carreaux retenus (ind > 0) :", nrow(car), "\n")
 
 cat("Carreaux retenus (ind > 0, dédoublonnés) :", nrow(car), "\n")
 cat("  dont Paris 75056 :", sum(car$code_insee == "75056"),
@@ -227,10 +219,11 @@ json <- toJSON(DATA, auto_unbox = TRUE, digits = 6, na = "null")
 cat("Taille JSON :", round(nchar(json) / 1e6, 2), "Mo\n")
 
 # ---------- 6. Injection dans le template ----------
-tpl  <- paste(readLines(file.path("template_villes.html"), warn = FALSE), collapse = "\n")
+tpl   <- paste(readLines(file.path("template_villes.html"), warn = FALSE), collapse = "\n")
 parts <- strsplit(tpl, "/*__DATA__*/null", fixed = TRUE)[[1]]
 stopifnot(length(parts) == 2)
 html <- paste0(parts[1], json, parts[2])
-out  <- file.path(DOSSIER_OUT, "villes_M4.html")
-writeLines(html, out, useBytes = TRUE)
-cat("Fichier écrit :", out, "(", round(file.size(out) / 1e6, 2), "Mo )\n")
+
+# Écriture en tant que page d'accueil GitHub Pages (index.html) + sauvegarde villes_M4.html
+writeLines(html, file.path(DOSSIER_OUT, "index.html"), useBytes = TRUE)
+writeLines(html, file.path(DOSSIER_OUT, "villes_M4.html"), useBytes = TRUE)

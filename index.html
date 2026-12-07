@@ -605,12 +605,46 @@ function drawMaps(city) {
 
   let maxX = 0, maxY = 0;
   const revs = [];
+  const gridMap = new Map();
+
   cells.forEach(c => {
     if (c[0] > maxX) maxX = c[0];
     if (c[1] > maxY) maxY = c[1];
-    if (c[3] !== null) revs.push(c[3]);
+    if (c[3] !== null) {
+      revs.push(c[3]);
+      gridMap.set(`${c[0]},${c[1]}`, c[3]);
+    }
   });
 
+  // Moyenne et écart-type des revenus de la ville pour le statut Moran local (HH, LL, HL, LH)
+  const meanRev = revs.length ? revs.reduce((a, b) => a + b, 0) / revs.length : 0;
+  const sdRev = revs.length
+    ? Math.sqrt(revs.reduce((s, v) => s + Math.pow(v - meanRev, 2), 0) / revs.length)
+    : 1;
+
+  const getMoranQuadrant = (dx, dy, rev) => {
+    if (rev === null || sdRev === 0) return "N/A";
+    const z_i = (rev - meanRev) / sdRev;
+    let sumLag = 0, nNeighbors = 0;
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oy = -1; oy <= 1; oy++) {
+        if (ox === 0 && oy === 0) continue; // Voisinage <= 285m (8 voisins)
+        const nRev = gridMap.get(`${dx + ox},${dy + oy}`);
+        if (nRev !== undefined) {
+          sumLag += (nRev - meanRev) / sdRev;
+          nNeighbors++;
+        }
+      }
+    }
+    if (nNeighbors === 0) return "Isolé (sans voisin ≤ 285 m)";
+    const lag_i = sumLag / nNeighbors;
+    if (z_i >= 0 && lag_i >= 0) return "HH (Riche entouré de riches)";
+    if (z_i < 0  && lag_i < 0)  return "LL (Modeste entouré de modestes)";
+    if (z_i >= 0 && lag_i < 0)  return "HL (Riche entouré de modestes)";
+    return "LH (Modeste entouré de riches)";
+  };
+
+  // Calcul des déciles locaux
   const scaleMode = document.getElementById("scale-mode").value;
   const sortedRevs = [...revs].sort((a, b) => a - b);
   const localCuts = [];
@@ -648,7 +682,9 @@ function drawMaps(city) {
       while (bin < 9 && rev > localCuts[bin]) bin++;
     }
     const fillMoran = (bin >= 0 && bin < 10) ? VIRIDIS[bin] : "#cbd5e1";
+    const moranQuad = getMoranQuadrant(dx, dy, rev);
 
+    // Rect Moran
     const r1 = document.createElementNS(ns, "rect");
     r1.setAttribute("x", x); r1.setAttribute("y", y);
     r1.setAttribute("width", 1); r1.setAttribute("height", 1);
@@ -656,6 +692,7 @@ function drawMaps(city) {
     r1.setAttribute("stroke", "#ffffff");
     r1.setAttribute("stroke-width", strokeW);
 
+    // Rect Exposure P_xx
     const r2 = document.createElementNS(ns, "rect");
     r2.setAttribute("x", x); r2.setAttribute("y", y);
     r2.setAttribute("width", 1); r2.setAttribute("height", 1);
@@ -663,20 +700,35 @@ function drawMaps(city) {
     r2.setAttribute("stroke", isRich === 1 ? "#991b1b" : "#cbd5e1");
     r2.setAttribute("stroke-width", strokeW);
 
-    const onMove = (e) => {
+    const onLeave = () => { tooltip.style.display = "none"; };
+
+    // Tooltip spécifique Moran (HH, LL, HL, LH)
+    r1.addEventListener("mousemove", (e) => {
       tooltip.style.display = "block";
       tooltip.style.left = (e.clientX + 12) + "px";
       tooltip.style.top = (e.clientY + 12) + "px";
       tooltip.innerHTML = `
-        <strong>Carreau 200m</strong><br>
+        <strong>Carreau 200m — Moran local</strong><br>
+        Revenu moyen : <b>${rev !== null ? rev.toLocaleString("fr-FR") + " €" : "N/A"}</b><br>
+        Population : <b>${pop} hab.</b><br>
+        Quadrant Moran : <b>${moranQuad}</b>
+      `;
+    });
+    r1.addEventListener("mouseleave", onLeave);
+
+    // Tooltip spécifique Exposure P_xx
+    r2.addEventListener("mousemove", (e) => {
+      tooltip.style.display = "block";
+      tooltip.style.left = (e.clientX + 12) + "px";
+      tooltip.style.top = (e.clientY + 12) + "px";
+      tooltip.innerHTML = `
+        <strong>Carreau 200m — Exposure P<sub>xx</sub></strong><br>
         Revenu moyen : <b>${rev !== null ? rev.toLocaleString("fr-FR") + " €" : "N/A"}</b><br>
         Population : <b>${pop} hab.</b><br>
         Statut P<sub>xx</sub> : <b>${isRich === 1 ? "Top 25% (Riche)" : "Autres (75%)"}</b>
       `;
-    };
-    const onLeave = () => { tooltip.style.display = "none"; };
-    r1.addEventListener("mousemove", onMove); r1.addEventListener("mouseleave", onLeave);
-    r2.addEventListener("mousemove", onMove); r2.addEventListener("mouseleave", onLeave);
+    });
+    r2.addEventListener("mouseleave", onLeave);
 
     svgMoran.appendChild(r1);
     svgExpo.appendChild(r2);
