@@ -1,18 +1,9 @@
 # =====================================================================
 # gen_html_villes.R — génère UN SEUL fichier HTML autonome : villes_M4.html
-#   - les 925 villes de d_mod (modeles_comptage.rds, produit par Code 4b)
-#   - AGREGE LES ARRONDISSEMENTS : 75101-75120 -> 75056 (Paris),
-#     69381-69389 -> 69123 (Lyon), 13201-13216 -> 13055 (Marseille),
-#     dès la lecture des eco_dept_*.parquet (colonne `code` si présente,
-#     sinon substr(lcog_geo,1,5)), avec contrôle d'intégrité.
-#   - barre de recherche + liste cliquable
-#   - par ville : carte SVG des carreaux Filosofi 200 m
-#   - 4 indicateurs de ségrégation (M4) + percentile dans les 925 villes
-#   - waterfall de décomposition de la prédiction par paramètre (β·x)
-#     pour Poisson M4 et Hurdle-Pois (parties count et zero)
-#   - collèges privés observés vs prédits (Poisson, NB2, Hurdle-Pois, Hurdle-NB, ZINB)
-# A lancer APRES Code 4b v3 et Codes 2/2c. Nécessite jsonlite.
-# Sortie : <DOSSIER_OUT>/villes_M4.html  (ouvrir dans un navigateur, offline)
+#   - Exclut proprement les arrondissements PLM sans double compte des carreaux
+#   - Corrige les noms manquants des communes nouvelles (49069, 69152, 93059)
+#   - Style inspiré des planches analytiques de Rennes (4 graphiques dédiés)
+#   - Explorateur complet des villes, 5 modèles et waterfall β·x.
 # =====================================================================
 if (!requireNamespace("jsonlite", quietly = TRUE)) install.packages("jsonlite")
 library(dplyr)
@@ -26,7 +17,11 @@ if (os_name == "Windows") {
 } else stop("OS non pris en charge.")
 DOSSIER_ECO <- file.path(DOSSIER_OUT, "data_eco")
 
-# Agrégation ville entière (PLM) — identique au map_plm du Code 4b
+# Détection et agrégation PLM (Paris, Lyon, Marseille)
+is_arrondissement <- function(code) {
+  grepl("^(751(0[1-9]|1[0-9]|20)|6938[1-9]|132(0[1-9]|1[0-6]))$", as.character(code))
+}
+
 map_plm <- function(code) {
   dplyr::case_when(
     grepl("^751(0[1-9]|1[0-9]|20)$", code) ~ "75056",
@@ -35,13 +30,17 @@ map_plm <- function(code) {
     TRUE ~ code)
 }
 
-# ---------- 1. villes + modèles (Code 4b) ----------
+# ---------- 1. Villes + modèles ----------
 charg   <- readRDS(file.path(DOSSIER_OUT, "modeles_comptage.rds"))
 d_mod   <- charg$d_mod
 modeles <- charg$modeles
-cat("N =", nrow(d_mod), "| modèles :", paste(names(modeles), collapse = ", "), "\n")
 
-# ---------- 2. prédictions E[y] par modèle ----------
+# Exclure d'éventuels arrondissements restés dans d_mod
+keep_idx <- which(!is_arrondissement(d_mod$code_insee))
+cat("N total =", nrow(d_mod), "| N retenu (hors arrondissements) =", length(keep_idx),
+    "| modèles :", paste(names(modeles), collapse = ", "), "\n")
+
+# ---------- 2. Prédictions E[y] par modèle ----------
 pred_glm    <- function(m) tryCatch(predict(m, type = "response"), error = function(e) NULL)
 pred_hurdle <- function(m) tryCatch(predict(m, type = "response"), error = function(e) {
   pi <- tryCatch(predict(m, type = "zero"),  error = function(e) NULL)
@@ -49,7 +48,7 @@ pred_hurdle <- function(m) tryCatch(predict(m, type = "response"), error = funct
   if (is.null(pi) || is.null(mu)) return(NULL)
   f0 <- if (identical(as.character(m$dist), "poisson")) exp(-mu) else
     if (!is.null(m$theta)) (1 + mu / m$theta)^(-m$theta) else 0
-  (1 - pi) * mu / (1 - f0)          # E[y] hurdle = (1-pi) * mu tronqué à zéro
+  (1 - pi) * mu / (1 - f0)
 })
 pred_zinb   <- function(m) tryCatch(predict(m, type = "response"), error = function(e) {
   pi <- tryCatch(predict(m, type = "zero"),  error = function(e) NULL)
@@ -65,7 +64,7 @@ P$hurdle_nb   <- if (!is.null(modeles$Hurdle_NB))   pred_hurdle(modeles$Hurdle_N
 P$zinb        <- if (!is.null(modeles$ZINB))        pred_zinb(modeles$ZINB)
 for (k in names(P)) if (!is.null(P[[k]])) P[[k]] <- as.numeric(P[[k]])
 
-# ---------- 2b. coefficients pour le waterfall β·x ----------
+# ---------- 2b. Coefficients pour le waterfall β·x ----------
 named_list <- function(v) { l <- as.list(v); names(l) <- names(v); l }
 coefs <- list(pois_count = named_list(coef(modeles$Poisson)))
 if (!is.null(modeles$Hurdle_Pois)) {
@@ -74,51 +73,74 @@ if (!is.null(modeles$Hurdle_Pois)) {
   zer <- hc[grepl("^zero_",  names(hc))]; names(zer) <- sub("^zero_",  "", names(zer))
   coefs$hurdle_count <- named_list(cnt)
   coefs$hurdle_zero  <- named_list(zer)
-  cat("Hurdle :", length(cnt), "coefs count,", length(zer), "coefs zero\n")
 }
 xvars <- c("z_theil", "z_moran", "z_exposition_riches", "z_polarisation",
            "log_pop", "log_rev", "taux_pauv_commune", "nb_colleges_publics",
            "dist_college_public_km", "nb_prives_5km_autres")
 
-# ---------- 3. indicateurs bruts + percentiles ----------
+# ---------- 3. Indicateurs bruts + percentiles (calculés sur keep_idx) ----------
 raw_cols <- list(t = "theil_revenu", m = "moran_I_rev",
                  e = "exposition_riches", w = "polarisation")
 for (k in names(raw_cols)) if (!raw_cols[[k]] %in% names(d_mod))
   raw_cols[[k]] <- paste0("z_", switch(k, t = "theil", m = "moran",
                                        e = "exposition_riches", w = "polarisation"))
-cat("Colonnes indicateurs utilisées :", paste(unlist(raw_cols), collapse = ", "), "\n")
 
 dists <- list(); ind_list <- list()
 for (k in names(raw_cols)) {
-  v <- as.numeric(d_mod[[raw_cols[[k]]]])
-  dists[[k]] <- sort(v[is.finite(v)])
-  pct <- sapply(v, function(x) 100 * mean(v <= x, na.rm = TRUE))
-  ind_list[[k]] <- lapply(seq_along(v), function(i)
-    list(v = if (is.finite(v[i])) round(v[i], 4) else NULL,
+  v_all <- as.numeric(d_mod[[raw_cols[[k]]]])
+  v_ref <- v_all[keep_idx]
+  dists[[k]] <- sort(v_ref[is.finite(v_ref)])
+  pct <- sapply(v_all, function(x) 100 * mean(v_ref <= x, na.rm = TRUE))
+  ind_list[[k]] <- lapply(seq_along(v_all), function(i)
+    list(v = if (is.finite(v_all[i])) round(v_all[i], 4) else NULL,
          p = round(pct[i], 1)))
 }
 
-# ---------- 4. carreaux Filosofi 200 m, AVEC agrégation des arrondissements ----------
+# ---------- 4. Carreaux Filosofi 200 m (SANS double compte des arrondissements) ----------
 files <- list.files(DOSSIER_ECO, pattern = "eco_dept_.*[.]parquet$", full.names = TRUE)
 cat("Fichiers eco_dept trouvés :", length(files), "\n")
 car <- do.call(rbind, lapply(files, function(f) {
   x <- arrow::read_parquet(f)
   cols <- intersect(c("lcog_geo", "code", "x_l93", "y_l93", "ind", "revenu_moyen"), names(x))
   x <- x[, cols, drop = FALSE]
-  # code commune : colonne `code` si elle existe, sinon 5 premiers caractères de lcog_geo
   x$code_brut <- if ("code" %in% names(x)) as.character(x$code) else substr(as.character(x$lcog_geo), 1, 5)
   x
 }))
-car$code_insee <- map_plm(car$code_brut)   # <-- agrégation Paris/Lyon/Marseille
-bad <- unique(car$code_insee[grepl("^751|^6938|^132", car$code_insee)])
+
+# Si la commune globale (75056, 69123, 13055) est déjà présente dans le parquet,
+# on supprime les lignes d'arrondissements pour éviter de doubler les carreaux.
+has_paris     <- "75056" %in% car$code_brut
+has_lyon      <- "69123" %in% car$code_brut
+has_marseille <- "13055" %in% car$code_brut
+
+car <- car %>%
+  filter(
+    !(has_paris     & grepl("^751(0[1-9]|1[0-9]|20)$", code_brut)),
+    !(has_lyon      & grepl("^6938[1-9]$", code_brut)),
+    !(has_marseille & grepl("^132(0[1-9]|1[0-6])$", code_brut))
+  ) %>%
+  mutate(code_insee = map_plm(code_brut))
+
+bad <- unique(car$code_insee[is_arrondissement(car$code_insee)])
 if (length(bad) > 0) stop("Arrondissements non agrégés restants : ", paste(bad, collapse = ", "))
-car <- car[car$code_insee %in% d_mod$code_insee & car$ind > 0 &
+
+valid_codes <- as.character(d_mod$code_insee[keep_idx])
+car <- car[car$code_insee %in% valid_codes & car$ind > 0 &
              !is.na(car$x_l93) & !is.na(car$y_l93), ]
-cat("Carreaux retenus (925 villes, ind>0) :", nrow(car), "\n")
+
+# Dédoublonnage strict par carreau et commune
+if ("lcog_geo" %in% names(car)) {
+  car <- car %>% distinct(code_insee, lcog_geo, .keep_all = TRUE)
+} else {
+  car <- car %>% distinct(code_insee, x_l93, y_l93, .keep_all = TRUE)
+}
+
+cat("Carreaux retenus (ind > 0, dédoublonnés) :", nrow(car), "\n")
 cat("  dont Paris 75056 :", sum(car$code_insee == "75056"),
     "| Lyon 69123 :", sum(car$code_insee == "69123"),
     "| Marseille 13055 :", sum(car$code_insee == "13055"), "\n")
 
+# Déciles nationaux
 cuts <- quantile(car$revenu_moyen, probs = seq(0.1, 0.9, by = 0.1), na.rm = TRUE)
 car$rq <- ifelse(is.na(car$revenu_moyen), -1L,
                  findInterval(car$revenu_moyen, cuts, rightmost.closed = TRUE))
@@ -126,26 +148,48 @@ rev_stats <- list(min = round(min(car$revenu_moyen, na.rm = TRUE)),
                   med = round(median(car$revenu_moyen, na.rm = TRUE)),
                   max = round(max(car$revenu_moyen, na.rm = TRUE)))
 
-car <- car %>% group_by(code_insee) %>%
-  mutate(dx = as.integer(round((x_l93 - min(x_l93)) / 200)),
-         dy = as.integer(round((y_l93 - min(y_l93)) / 200))) %>% ungroup()
+# Coordonnées relatives + quartile riche intra-ville (top 25% pour P_xx)
+car <- car %>%
+  group_by(code_insee) %>%
+  mutate(
+    dx      = as.integer(round((x_l93 - min(x_l93)) / 200)),
+    dy      = as.integer(round((y_l93 - min(y_l93)) / 200)),
+    q75_loc = quantile(revenu_moyen, probs = 0.75, na.rm = TRUE),
+    rich    = as.integer(!is.na(revenu_moyen) & revenu_moyen >= q75_loc)
+  ) %>%
+  ungroup()
+
 cells_by <- split(car, car$code_insee)
+
 mk_cells <- function(g) {
   if (is.null(g) || nrow(g) == 0) return(list())
   lapply(seq_len(nrow(g)), function(i)
     c(g$dx[i], g$dy[i], g$rq[i],
       if (is.finite(g$revenu_moyen[i])) round(g$revenu_moyen[i]) else NA_real_,
-      round(g$ind[i])))
+      round(g$ind[i]),
+      g$rich[i]))
 }
 
-# ---------- 5. assemblage JSON ----------
-cities <- lapply(seq_len(nrow(d_mod)), function(i) {
+# ---------- 5. Assemblage JSON (uniquement sur keep_idx) ----------
+fix_nom <- c(
+  "49069" = "Chemillé-en-Anjou",
+  "69152" = "Oullins-Pierre-Bénite",
+  "93059" = "Pierrefitte-sur-Seine"
+)
+
+cities <- lapply(keep_idx, function(i) {
   ci <- as.character(d_mod$code_insee[i])
+  nom_val <- as.character(d_mod$nom_commune[i])
+  if (is.na(nom_val) || trimws(nom_val) == "" || trimws(nom_val) == ci) {
+    if (ci %in% names(fix_nom)) nom_val <- fix_nom[[ci]]
+  }
+  
   xrow <- as.list(d_mod[i, xvars]); names(xrow) <- xvars
   for (k in names(xrow)) xrow[[k]] <- round(as.numeric(xrow[[k]]), 4)
   xrow$reg <- as.character(d_mod$region_acad[i])
+  
   list(c    = ci,
-       n    = as.character(d_mod$nom_commune[i]),
+       n    = nom_val,
        dep  = as.character(d_mod$dept[i]),
        aca  = as.character(d_mod$academie[i]),
        reg  = as.character(d_mod$region_acad[i]),
@@ -182,7 +226,7 @@ DATA <- list(
 json <- toJSON(DATA, auto_unbox = TRUE, digits = 6, na = "null")
 cat("Taille JSON :", round(nchar(json) / 1e6, 2), "Mo\n")
 
-# ---------- 6. injection dans le template ----------
+# ---------- 6. Injection dans le template ----------
 tpl  <- paste(readLines(file.path("template_villes.html"), warn = FALSE), collapse = "\n")
 parts <- strsplit(tpl, "/*__DATA__*/null", fixed = TRUE)[[1]]
 stopifnot(length(parts) == 2)

@@ -1,287 +1,977 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Villes M4 — 925 villes, carreaux Filosofi, indicateurs, prédictions</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorateur Spatial &amp; Économétrique (M4) — Villes Françaises</title>
 <style>
-  :root { --bg:#f6f7f9; --panel:#fff; --ink:#1a1a2e; --mut:#6b7280; --acc:#2c7fb8; --acc2:#B4562A; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
-  header { position:sticky; top:0; z-index:10; background:#1f2a44; color:#fff; padding:10px 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size:16px; margin:0; font-weight:600; }
-  #search { flex:1; min-width:240px; padding:8px 12px; border-radius:6px; border:none; font-size:14px; }
-  #count { font-size:12px; color:#cbd5e1; }
-  #app { display:flex; height:calc(100vh - 53px); }
-  #list { width:300px; overflow-y:auto; background:var(--panel); border-right:1px solid #e5e7eb; padding:6px; }
-  button.city { display:flex; width:100%; gap:8px; align-items:baseline; padding:6px 8px; border:none; background:none; cursor:pointer; text-align:left; border-radius:6px; font-size:13px; }
-  button.city:hover { background:#eef4fb; }
-  button.city.sel { background:#dbeafe; }
-  button.city .nm { flex:1; }
-  button.city .cd { color:var(--mut); font-size:11px; }
-  button.city .yy { color:var(--acc2); font-size:11px; font-weight:600; }
-  #panel { flex:1; overflow-y:auto; padding:18px 22px; }
-  .hint { color:var(--mut); }
-  .card { background:var(--panel); border:1px solid #e5e7eb; border-radius:10px; padding:14px 16px; margin-bottom:16px; }
-  .card h3 { margin:0 0 10px; font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--acc); }
-  .meta { display:flex; flex-wrap:wrap; gap:8px 22px; font-size:13px; color:var(--mut); margin-top:6px; }
-  .meta b { color:var(--ink); }
-  #map { width:100%; max-width:640px; background:#fbfbfc; border:1px solid #eee; border-radius:8px; }
-  .legend { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--mut); margin-top:6px; flex-wrap:wrap; }
-  .legend .grad { width:220px; height:12px; border-radius:3px; }
-  table.ind { width:100%; border-collapse:collapse; font-size:13px; }
-  table.ind td { padding:7px 6px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
-  .dist { position:relative; height:34px; background:#f3f4f6; border-radius:5px; display:flex; align-items:flex-end; overflow:hidden; }
-  .dist .bin { flex:1; background:#c7d8ea; }
-  .dist .mark { position:absolute; top:0; bottom:0; width:3px; background:var(--acc2); }
-  .pct { font-weight:600; color:var(--acc2); white-space:nowrap; }
-  .bars { display:flex; flex-direction:column; gap:6px; font-size:13px; }
-  .bar-row { display:grid; grid-template-columns:130px 1fr 70px; gap:8px; align-items:center; }
-  .bar-track { background:#f3f4f6; border-radius:5px; height:20px; position:relative; }
-  .bar-fill { height:100%; border-radius:5px; background:var(--acc); }
-  .bar-fill.obs { background:#111827; }
-  .val { text-align:right; font-variant-numeric:tabular-nums; }
-  table.ctrl { font-size:13px; border-collapse:collapse; }
-  table.ctrl td { padding:3px 14px 3px 0; }
-  table.ctrl td:first-child { color:var(--mut); }
-  #partSel { padding:6px 10px; border-radius:6px; border:1px solid #d1d5db; font-size:13px; margin-bottom:10px; }
-  .wfsum { font-size:13px; margin-top:8px; background:#f0f7ff; border:1px solid #cfe3f5; border-radius:8px; padding:8px 12px; }
-  .wfsum b { color:#1f2a44; }
-  .contrib-note { font-size:11px; color:var(--mut); margin-top:4px; }
+  :root {
+    --bg: #f6f7f9;
+    --paper: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --border-light: #e2e8f0;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --pos: #15803d;
+    --neg: #b91c1c;
+    --rich: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ---- SIDEBAR ---- */
+  aside {
+    width: 310px;
+    background: var(--paper);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .aside-head {
+    padding: 16px;
+    border-bottom: 1px solid var(--border-light);
+    background: #f8fafc;
+  }
+  .aside-head h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    margin: 0 0 4px 0;
+    color: #0f172a;
+  }
+  .aside-head p {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 10px 0;
+  }
+  #search {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+    outline: none;
+  }
+  #search:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(29,78,216,0.12); }
+  .sort-bar {
+    display: flex;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .sort-btn {
+    flex: 1;
+    font-size: 11px;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .sort-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  #city-list {
+    flex: 1;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .city-item {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border-light);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+  .city-item:hover { background: #f8fafc; }
+  .city-item.active {
+    background: var(--accent-soft);
+    border-left: 3px solid var(--accent);
+    font-weight: 600;
+  }
+  .city-meta { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .badge-y {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .city-item.active .badge-y { background: var(--accent); color: #fff; }
+
+  /* ---- MAIN CONTENT ---- */
+  main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 26px;
+  }
+  .container { max-width: 1180px; margin: 0 auto; }
+
+  .city-banner {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .city-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 22px;
+    margin: 0 0 4px 0;
+    color: #0f172a;
+  }
+  .city-sub {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .kpi-strip {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .kpi-box {
+    border: 1px solid var(--border-light);
+    background: #f8fafc;
+    padding: 8px 14px;
+    text-align: right;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; }
+
+  /* Section Titles */
+  .fig-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 18px 0 10px 0;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  .fig-header h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 15px;
+    margin: 0;
+    color: #0f172a;
+  }
+  .fig-controls { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+
+  /* Grille 2x2 style Rennes */
+  .rennes-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 960px) { .rennes-grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border-light);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .panel-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .panel-group {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+  .grp-spatial { background: #dbeafe; color: #1e40af; }
+  .grp-dist { background: #fef3c7; color: #92400e; }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+    padding: 5px 10px;
+    border: 1px solid var(--border-light);
+  }
+  .stat-main { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .stat-pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .svg-wrap {
+    position: relative;
+    width: 100%;
+    height: 270px;
+    border: 1px solid var(--border-light);
+    background: #fcfcfd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  svg { width: 100%; height: 100%; display: block; }
+
+  .legend-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 7px;
+  }
+  .grad-strip {
+    height: 8px;
+    flex: 1;
+    margin: 0 8px;
+    border-radius: 2px;
+    border: 1px solid #cbd5e1;
+    background: linear-gradient(to right, #440154, #3b528b, #21918c, #5ec962, #fde725);
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(15, 23, 42, 0.94);
+    color: #fff;
+    padding: 7px 10px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    display: none;
+    z-index: 999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  /* Section Econométrie M4 */
+  .econ-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 1024px) { .econ-grid { grid-template-columns: 1fr; } }
+
+  table.acad-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.acad-table th {
+    border-top: 1.5px solid #0f172a;
+    border-bottom: 1px solid #0f172a;
+    padding: 7px 8px;
+    text-align: left;
+    font-weight: 600;
+    background: #f8fafc;
+  }
+  table.acad-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  table.acad-table tr:last-child td { border-bottom: 1.5px solid #0f172a; }
+  .num { text-align: right; }
+
+  .wf-row {
+    display: grid;
+    grid-template-columns: 165px 1fr 62px;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    padding: 3.5px 0;
+    border-bottom: 1px dashed #f1f5f9;
+  }
+  .wf-track {
+    position: relative;
+    height: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+  .wf-zero {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #64748b;
+  }
+  .wf-bar {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+  }
+  select.acad-select {
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-size: 12px;
+    background: #fff;
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Micrometrics — 925 villes (M4)</h1>
-  <input id="search" type="search" placeholder="Rechercher une ville ou un code INSEE…" autofocus>
-  <span id="count"></span>
-</header>
-<div id="app">
-  <aside id="list"></aside>
-  <main id="panel"><p class="hint">Cliquez sur une ville (ou recherchez-la) : s'affichent alors ses carreaux Filosofi 200 m, ses 4 indicateurs de ségrégation avec leur place dans la distribution des 925 villes, la décomposition de la prédiction par paramètre, et les collèges privés observés vs prédits.</p></main>
-</div>
+
+<aside>
+  <div class="aside-head">
+    <h1 id="aside-title">Villes Françaises</h1>
+    <p>Grille Filosofi 200 m &amp; Modèles M4</p>
+    <input type="text" id="search" placeholder="Rechercher une ville, dept, code...">
+    <div class="sort-bar">
+      <button class="sort-btn active" data-sort="n">A–Z</button>
+      <button class="sort-btn" data-sort="y">Privés (y)</button>
+      <button class="sort-btn" data-sort="m">Moran I</button>
+      <button class="sort-btn" data-sort="t">Theil T</button>
+    </div>
+  </div>
+  <ul id="city-list"></ul>
+</aside>
+
+<main>
+  <div class="container">
+    <!-- En-tête de la ville -->
+    <div class="city-banner">
+      <div>
+        <h2 class="city-title" id="c-title">—</h2>
+        <div class="city-sub" id="c-sub">—</div>
+      </div>
+      <div class="kpi-strip">
+        <div class="kpi-box">
+          <div class="kpi-label">Population</div>
+          <div class="kpi-val" id="c-pop">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Collèges privés (y)</div>
+          <div class="kpi-val" id="c-y">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Prédit Poisson M4</div>
+          <div class="kpi-val" id="c-ypois" style="color:var(--accent)">—</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Carreaux 200 m</div>
+          <div class="kpi-val" id="c-ncells">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLANCHE STYLE RENNES : 4 INDICATEURS EN 2x2 -->
+    <div class="fig-header">
+      <h2>Figure 1 — Décomposition spatiale et distributionnelle des revenus (style Rennes)</h2>
+      <div class="fig-controls">
+        <label for="scale-mode">Échelle couleurs carte :</label>
+        <select id="scale-mode" class="acad-select">
+          <option value="local" selected>Déciles locaux (intra-ville)</option>
+          <option value="nat">Déciles nationaux (échantillon)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="rennes-grid">
+      <!-- 1. MORAN'S I -->
+      <div class="panel">
+        <div class="panel-top">
+          <span class="panel-title">1. Autocorrélation spatiale — Moran's <i>I</i></span>
+          <span class="panel-group grp-spatial">Spatial</span>
+        </div>
+        <div class="stat-row">
+          <span>Moran's <i>I</i> = <span class="stat-main" id="val-m">—</span></span>
+          <span class="stat-pct" id="pct-m">—</span>
+        </div>
+        <div class="svg-wrap"><svg id="svg-moran"></svg></div>
+        <div class="legend-bar">
+          <span id="leg-min">Bas</span>
+          <div class="grad-strip"></div>
+          <span id="leg-max">Haut</span>
+        </div>
+      </div>
+
+      <!-- 2. EXPOSURE P_xx -->
+      <div class="panel">
+        <div class="panel-top">
+          <span class="panel-title">2. Isolation des riches — Exposure <i>P<sub>xx</sub></i></span>
+          <span class="panel-group grp-spatial">Spatial</span>
+        </div>
+        <div class="stat-row">
+          <span>Exposure <i>P<sub>xx</sub></i> = <span class="stat-main" id="val-e">—</span></span>
+          <span class="stat-pct" id="pct-e">—</span>
+        </div>
+        <div class="svg-wrap"><svg id="svg-expo"></svg></div>
+        <div class="legend-bar">
+          <span><span style="display:inline-block;width:10px;height:10px;background:#dc2626;border:1px solid #991b1b;vertical-align:middle;margin-right:4px;"></span>Top 25 % revenus (ville)</span>
+          <span><span style="display:inline-block;width:10px;height:10px;background:#e2e8f0;border:1px solid #94a3b8;vertical-align:middle;margin-right:4px;"></span>Autres carreaux (75 %)</span>
+        </div>
+      </div>
+
+      <!-- 3. THEIL INDEX -->
+      <div class="panel">
+        <div class="panel-top">
+          <span class="panel-title">3. Dispersion globale — Indice de Theil <i>T</i></span>
+          <span class="panel-group grp-dist">Distributionnel</span>
+        </div>
+        <div class="stat-row">
+          <span>Theil <i>T</i> = <span class="stat-main" id="val-t">—</span></span>
+          <span class="stat-pct" id="pct-t">—</span>
+        </div>
+        <div class="svg-wrap"><svg id="svg-theil"></svg></div>
+        <div class="legend-bar">
+          <span>Courbe de Lorenz pondérée (carreaux 200 m)</span>
+          <span id="lorenz-gini">—</span>
+        </div>
+      </div>
+
+      <!-- 4. SKEWNESS / POLARIZATION W -->
+      <div class="panel">
+        <div class="panel-top">
+          <span class="panel-title">4. Asymétrie — Indice <i>W</i> = |&mu; &minus; m| / &sigma;</span>
+          <span class="panel-group grp-dist">Distributionnel</span>
+        </div>
+        <div class="stat-row">
+          <span>Skewness <i>W</i> = <span class="stat-main" id="val-w">—</span></span>
+          <span class="stat-pct" id="pct-w">—</span>
+        </div>
+        <div class="svg-wrap"><svg id="svg-skew"></svg></div>
+        <div class="legend-bar">
+          <span style="color:#1d4ed8;font-weight:600;">&#9474; Moyenne (&mu;)</span>
+          <span style="color:#dc2626;font-weight:600;">&#9478; Médiane (m)</span>
+          <span id="skew-stats">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- VOLET ECONOMETRIQUE M4 -->
+    <div class="fig-header">
+      <h2>Figure 2 — Prédictions des modèles de comptage et décomposition M4 (&beta; &middot; x)</h2>
+      <div class="fig-controls">
+        <label for="wf-model">Décomposition waterfall :</label>
+        <select id="wf-model" class="acad-select">
+          <option value="pois_count" selected>Poisson M4 (log &mu;)</option>
+          <option value="hurdle_count">Hurdle-Poisson — Partie Count (&gt; 0)</option>
+          <option value="hurdle_zero">Hurdle-Poisson — Partie Zero (P(y &gt; 0))</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="econ-grid">
+      <div class="panel">
+        <div class="panel-top">
+          <span class="panel-title">Contribution des variables au prédicteur linéaire (&eta; = &beta;<sub>0</sub> + &Sigma;&beta;<sub>k</sub>x<sub>k</sub> + FE)</span>
+          <span id="wf-sum" style="font-size:12px;font-weight:700;color:var(--accent)">—</span>
+        </div>
+        <div id="wf-container"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="panel">
+          <div class="panel-top">
+            <span class="panel-title">Collèges privés : observé vs prédit</span>
+            <span style="font-size:11px;color:var(--muted)">Spécification M4</span>
+          </div>
+          <table class="acad-table">
+            <thead>
+              <tr><th>Modèle</th><th class="num">E[y | X]</th><th class="num">Résidu (y &minus; &#375;)</th></tr>
+            </thead>
+            <tbody id="pred-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <div class="panel-top">
+            <span class="panel-title">Variables de contrôle (X)</span>
+            <span style="font-size:11px;color:var(--muted)">Valeurs brutes</span>
+          </div>
+          <table class="acad-table">
+            <tbody id="ctrl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="tooltip"></div>
+
 <script>
 const DATA = /*__DATA__*/null;
 
-const PALETTE = ['#3b6ea5','#6baed6','#9ecae1','#c6dbef','#e8f0e2','#fee8c8','#fdbb84','#fc8d59','#e34a33','#b2182b']; // décile 0 (pauvre) -> 9 (riche)
-const INDS = [
-  {k:'t', label:'Theil T — niveau global d\u2019inégalité'},
-  {k:'m', label:'Moran I — ségrégation spatiale'},
-  {k:'e', label:'Exposition Pxx — concentration des riches'},
-  {k:'w', label:'Polarisation W (Wolfson)'}
-];
-const VARS = [
-  {k:'z_theil', l:'Theil (z)'},
-  {k:'z_moran', l:'Moran I (z)'},
-  {k:'z_exposition_riches', l:'Exposition Pxx (z)'},
-  {k:'z_polarisation', l:'Polarisation W (z)'},
-  {k:'log_pop', l:'log population'},
-  {k:'log_rev', l:'log revenu moyen'},
-  {k:'taux_pauv_commune', l:'taux pauvreté (%)'},
-  {k:'nb_colleges_publics', l:'collèges publics'},
-  {k:'dist_college_public_km', l:'dist. collège public (km)'},
-  {k:'nb_prives_5km_autres', l:'privés < 5 km'}
-];
-const PARTS = [
-  {k:'pois_count',   l:'Poisson M4 — prédicteur linéaire (log μ)'},
-  {k:'hurdle_count', l:'Hurdle-Pois — partie count (log μ)'},
-  {k:'hurdle_zero',  l:'Hurdle-Pois — partie zéro (logit de π = P(y=0))'}
-];
-const norm = s => (s==null?'':String(s)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const fmt = (x,d) => (x==null||!isFinite(x)) ? '—' : Number(x).toLocaleString('fr-FR',{minimumFractionDigits:d, maximumFractionDigits:d});
+document.getElementById("aside-title").textContent = `Villes Françaises (N = ${DATA.cities.length})`;
 
-function renderList(q){
-  const list = document.getElementById('list');
-  list.innerHTML = '';
-  const f = norm(q);
-  const sel = DATA.cities.filter(c => !f || norm(c.n).includes(f) || String(c.c).includes(f));
-  sel.forEach(c => {
-    const b = document.createElement('button');
-    b.className = 'city' + (c.c===DATA._sel ? ' sel' : '');
-    b.innerHTML = '<span class="nm">'+esc(c.n)+'</span><span class="cd">'+c.c+'</span><span class="yy">y='+c.y+'</span>';
-    b.onclick = () => select(c.c);
-    list.appendChild(b);
+const VIRIDIS = [
+  "#440154", "#482878", "#3e4989", "#31688e", "#26828e",
+  "#1f9e89", "#35b779", "#6ece58", "#b5de2b", "#fde725"
+];
+
+const VAR_LABELS = {
+  z_theil: "Theil T (z)",
+  z_moran: "Moran's I (z)",
+  z_exposition_riches: "Exposure P_xx (z)",
+  z_polarisation: "Skewness W (z)",
+  log_pop: "log(Population)",
+  log_rev: "log(Revenu moyen)",
+  taux_pauv_commune: "Taux de pauvreté (%)",
+  nb_colleges_publics: "Collèges publics (nb)",
+  dist_college_public_km: "Dist. collège public (km)",
+  nb_prives_5km_autres: "Privés < 5 km (autres)"
+};
+
+let currentCity = null;
+let currentSort = "n";
+const tooltip = document.getElementById("tooltip");
+
+function fmt(x, d = 2) {
+  if (x === null || x === undefined || isNaN(x)) return "—";
+  return Number(x).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+// ---------- SIDEBAR ----------
+function renderList() {
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  let list = DATA.cities.filter(c =>
+    c.n.toLowerCase().includes(q) ||
+    c.c.includes(q) ||
+    c.dep.toLowerCase().includes(q) ||
+    c.reg.toLowerCase().includes(q)
+  );
+
+  list.sort((a, b) => {
+    if (currentSort === "n") return a.n.localeCompare(b.n, "fr");
+    if (currentSort === "y") return b.y - a.y || a.n.localeCompare(b.n, "fr");
+    if (currentSort === "m") return (b.ind.m.v ?? -9) - (a.ind.m.v ?? -9);
+    if (currentSort === "t") return (b.ind.t.v ?? -9) - (a.ind.t.v ?? -9);
+    return 0;
   });
-  document.getElementById('count').textContent = sel.length + ' / ' + DATA.cities.length + ' villes';
+
+  const ul = document.getElementById("city-list");
+  ul.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  list.forEach(c => {
+    const li = document.createElement("li");
+    li.className = "city-item" + (currentCity && currentCity.c === c.c ? " active" : "");
+    li.innerHTML = `
+      <div>
+        <div>${c.n}</div>
+        <div class="city-meta">${c.c} (${c.dep}) &bull; ${c.reg.replace(/_/g, " ")}</div>
+      </div>
+      <span class="badge-y">y = ${c.y}</span>
+    `;
+    li.onclick = () => selectCity(c);
+    frag.appendChild(li);
+  });
+  ul.appendChild(frag);
 }
 
-function hist(key, pct){
-  const v = DATA.dists[key];
-  const min = Math.min.apply(null,v), max = Math.max.apply(null,v);
-  const B = 40, counts = new Array(B).fill(0);
-  v.forEach(x => { let i = Math.floor((x-min)/(max-min+1e-12)*B); if(i>=B)i=B-1; counts[i]++; });
-  const mx = Math.max.apply(null,counts);
-  const d = document.createElement('div'); d.className='dist';
-  counts.forEach(c => { const b=document.createElement('div'); b.className='bin'; b.style.height = (c/mx*100)+'%'; d.appendChild(b); });
-  const m = document.createElement('div'); m.className='mark'; m.style.left = 'calc('+pct+'% - 1px)'; m.title='percentile '+pct;
-  d.appendChild(m);
-  return d;
+// ---------- GRAPHIQUES SVG STYLE RENNES ----------
+function drawMaps(city) {
+  const svgMoran = document.getElementById("svg-moran");
+  const svgExpo  = document.getElementById("svg-expo");
+  svgMoran.innerHTML = "";
+  svgExpo.innerHTML  = "";
+
+  const cells = city.cells || [];
+  if (!cells.length) return;
+
+  let maxX = 0, maxY = 0;
+  const revs = [];
+  cells.forEach(c => {
+    if (c[0] > maxX) maxX = c[0];
+    if (c[1] > maxY) maxY = c[1];
+    if (c[3] !== null) revs.push(c[3]);
+  });
+
+  const scaleMode = document.getElementById("scale-mode").value;
+  const sortedRevs = [...revs].sort((a, b) => a - b);
+  const localCuts = [];
+  for (let q = 1; q <= 9; q++) {
+    const idx = Math.floor((q / 10) * sortedRevs.length);
+    localCuts.push(sortedRevs[Math.min(idx, sortedRevs.length - 1)]);
+  }
+
+  if (scaleMode === "local" && sortedRevs.length) {
+    document.getElementById("leg-min").textContent = Math.round(sortedRevs[0]).toLocaleString("fr-FR") + " €";
+    document.getElementById("leg-max").textContent = Math.round(sortedRevs[sortedRevs.length - 1]).toLocaleString("fr-FR") + " €";
+  } else {
+    document.getElementById("leg-min").textContent = DATA.rev.min.toLocaleString("fr-FR") + " €";
+    document.getElementById("leg-max").textContent = DATA.rev.max.toLocaleString("fr-FR") + " €";
+  }
+
+  const pad = 1;
+  const vbW = maxX + 1 + 2 * pad;
+  const vbH = maxY + 1 + 2 * pad;
+  const vb = `0 0 ${vbW} ${vbH}`;
+  svgMoran.setAttribute("viewBox", vb);
+  svgExpo.setAttribute("viewBox", vb);
+
+  const ns = "http://www.w3.org/2000/svg";
+  const strokeW = Math.max(0.03, Math.min(0.08, vbW / 600));
+
+  cells.forEach(c => {
+    const [dx, dy, rqNat, rev, pop, isRich] = c;
+    const x = dx + pad;
+    const y = (maxY - dy) + pad;
+
+    let bin = rqNat;
+    if (scaleMode === "local" && rev !== null) {
+      bin = 0;
+      while (bin < 9 && rev > localCuts[bin]) bin++;
+    }
+    const fillMoran = (bin >= 0 && bin < 10) ? VIRIDIS[bin] : "#cbd5e1";
+
+    const r1 = document.createElementNS(ns, "rect");
+    r1.setAttribute("x", x); r1.setAttribute("y", y);
+    r1.setAttribute("width", 1); r1.setAttribute("height", 1);
+    r1.setAttribute("fill", fillMoran);
+    r1.setAttribute("stroke", "#ffffff");
+    r1.setAttribute("stroke-width", strokeW);
+
+    const r2 = document.createElementNS(ns, "rect");
+    r2.setAttribute("x", x); r2.setAttribute("y", y);
+    r2.setAttribute("width", 1); r2.setAttribute("height", 1);
+    r2.setAttribute("fill", isRich === 1 ? "#dc2626" : "#e2e8f0");
+    r2.setAttribute("stroke", isRich === 1 ? "#991b1b" : "#cbd5e1");
+    r2.setAttribute("stroke-width", strokeW);
+
+    const onMove = (e) => {
+      tooltip.style.display = "block";
+      tooltip.style.left = (e.clientX + 12) + "px";
+      tooltip.style.top = (e.clientY + 12) + "px";
+      tooltip.innerHTML = `
+        <strong>Carreau 200m</strong><br>
+        Revenu moyen : <b>${rev !== null ? rev.toLocaleString("fr-FR") + " €" : "N/A"}</b><br>
+        Population : <b>${pop} hab.</b><br>
+        Statut P<sub>xx</sub> : <b>${isRich === 1 ? "Top 25% (Riche)" : "Autres (75%)"}</b>
+      `;
+    };
+    const onLeave = () => { tooltip.style.display = "none"; };
+    r1.addEventListener("mousemove", onMove); r1.addEventListener("mouseleave", onLeave);
+    r2.addEventListener("mousemove", onMove); r2.addEventListener("mouseleave", onLeave);
+
+    svgMoran.appendChild(r1);
+    svgExpo.appendChild(r2);
+  });
 }
 
-// ---------- waterfall : contribution de chaque paramètre au prédicteur linéaire ----------
-function computeParts(partKey, c){
-  const coefs = DATA.coefs[partKey] || {};
-  const parts = [{l:'Intercept', v:(coefs['(Intercept)']||0), kind:'base'}];
-  VARS.forEach(v => {
-    const b = coefs[v.k];
-    if (b != null && c.x[v.k] != null && isFinite(c.x[v.k])) {
-      const contrib = b * c.x[v.k];
-      parts.push({l:v.l, v:contrib, kind:(contrib>=0?'pos':'neg'), xval:c.x[v.k], beta:b});
+function drawTheilLorenz(city) {
+  const svg = document.getElementById("svg-theil");
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const cells = (city.cells || []).filter(c => c[3] !== null && c[4] > 0);
+  if (!cells.length) return;
+
+  const sorted = [...cells].sort((a, b) => a[3] - b[3]);
+  const totPop = sorted.reduce((s, c) => s + c[4], 0);
+  const totInc = sorted.reduce((s, c) => s + c[3] * c[4], 0);
+
+  const W = 400, H = 260, mL = 44, mR = 16, mT = 16, mB = 34;
+  const pW = W - mL - mR, pH = H - mT - mB;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  let cumPop = 0, cumInc = 0, area = 0;
+  let pts = [[0, 0]];
+  sorted.forEach(c => {
+    const prevP = cumPop / totPop;
+    const prevI = cumInc / totInc;
+    cumPop += c[4];
+    cumInc += c[3] * c[4];
+    const curP = cumPop / totPop;
+    const curI = cumInc / totInc;
+    area += (curP - prevP) * (prevI + curI) / 2;
+    pts.push([curP, curI]);
+  });
+  const gini = Math.max(0, 1 - 2 * area);
+  document.getElementById("lorenz-gini").textContent = `Gini carreaux ≈ ${fmt(gini, 3)}`;
+
+  [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+    const gx = mL + t * pW, gy = mT + (1 - t) * pH;
+    const l1 = document.createElementNS(ns, "line");
+    l1.setAttribute("x1", gx); l1.setAttribute("x2", gx); l1.setAttribute("y1", mT); l1.setAttribute("y2", mT + pH);
+    l1.setAttribute("stroke", "#e2e8f0"); svg.appendChild(l1);
+    const l2 = document.createElementNS(ns, "line");
+    l2.setAttribute("x1", mL); l2.setAttribute("x2", mL + pW); l2.setAttribute("y1", gy); l2.setAttribute("y2", gy);
+    l2.setAttribute("stroke", "#e2e8f0"); svg.appendChild(l2);
+  });
+
+  let polyD = `M ${mL} ${mT + pH} `;
+  pts.forEach(p => { polyD += `L ${mL + p[0] * pW} ${mT + (1 - p[1]) * pH} `; });
+  polyD += `L ${mL + pW} ${mT} Z`;
+  const areaPath = document.createElementNS(ns, "path");
+  areaPath.setAttribute("d", polyD);
+  areaPath.setAttribute("fill", "rgba(217, 119, 6, 0.16)");
+  svg.appendChild(areaPath);
+
+  const diag = document.createElementNS(ns, "line");
+  diag.setAttribute("x1", mL); diag.setAttribute("y1", mT + pH);
+  diag.setAttribute("x2", mL + pW); diag.setAttribute("y2", mT);
+  diag.setAttribute("stroke", "#64748b"); diag.setAttribute("stroke-dasharray", "4,4");
+  svg.appendChild(diag);
+
+  let lineD = `M ${mL} ${mT + pH} `;
+  pts.forEach(p => { lineD += `L ${mL + p[0] * pW} ${mT + (1 - p[1]) * pH} `; });
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", lineD);
+  path.setAttribute("fill", "none"); path.setAttribute("stroke", "#b45309"); path.setAttribute("stroke-width", "2.2");
+  svg.appendChild(path);
+
+  const txtX = document.createElementNS(ns, "text");
+  txtX.setAttribute("x", mL + pW / 2); txtX.setAttribute("y", H - 6);
+  txtX.setAttribute("text-anchor", "middle"); txtX.setAttribute("font-size", "10.5"); txtX.setAttribute("fill", "#475569");
+  txtX.textContent = "Part cumulée de la population des carreaux";
+  svg.appendChild(txtX);
+
+  const txtY = document.createElementNS(ns, "text");
+  txtY.setAttribute("x", 12); txtY.setAttribute("y", mT + pH / 2);
+  txtY.setAttribute("text-anchor", "middle"); txtY.setAttribute("font-size", "10.5"); txtY.setAttribute("fill", "#475569");
+  txtY.setAttribute("transform", `rotate(-90, 12, ${mT + pH / 2})`);
+  txtY.textContent = "Part cumulée des revenus";
+  svg.appendChild(txtY);
+}
+
+function drawSkewHist(city) {
+  const svg = document.getElementById("svg-skew");
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const cells = (city.cells || []).filter(c => c[3] !== null && c[4] > 0);
+  if (!cells.length) return;
+
+  const totPop = cells.reduce((s, c) => s + c[4], 0);
+  const mean = cells.reduce((s, c) => s + c[3] * c[4], 0) / totPop;
+
+  const sorted = [...cells].sort((a, b) => a[3] - b[3]);
+  let acc = 0, median = sorted[0][3];
+  for (const c of sorted) {
+    acc += c[4];
+    if (acc >= totPop / 2) { median = c[3]; break; }
+  }
+
+  document.getElementById("skew-stats").textContent =
+    `μ=${Math.round(mean).toLocaleString("fr-FR")}€ | m=${Math.round(median).toLocaleString("fr-FR")}€`;
+
+  const minR = sorted[0][3], maxR = sorted[sorted.length - 1][3];
+  const nBins = Math.min(24, Math.max(10, Math.round(Math.sqrt(cells.length))));
+  const span = Math.max(1, maxR - minR);
+  const binW = span / nBins;
+  const bins = new Array(nBins).fill(0);
+
+  cells.forEach(c => {
+    let idx = Math.floor((c[3] - minR) / binW);
+    if (idx >= nBins) idx = nBins - 1;
+    bins[idx] += c[4] / totPop;
+  });
+
+  const W = 400, H = 260, mL = 40, mR = 16, mT = 22, mB = 34;
+  const pW = W - mL - mR, pH = H - mT - mB;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+  const maxH = Math.max(...bins) * 1.15;
+
+  bins.forEach((b, i) => {
+    const bh = (b / maxH) * pH;
+    const bx = mL + (i / nBins) * pW;
+    const by = mT + pH - bh;
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", bx + 0.5); rect.setAttribute("y", by);
+    rect.setAttribute("width", Math.max(1, (pW / nBins) - 1));
+    rect.setAttribute("height", bh);
+    rect.setAttribute("fill", "#93c5fd");
+    rect.setAttribute("stroke", "#3b82f6");
+    rect.setAttribute("stroke-width", "0.6");
+    svg.appendChild(rect);
+  });
+
+  const axis = document.createElementNS(ns, "line");
+  axis.setAttribute("x1", mL); axis.setAttribute("x2", mL + pW);
+  axis.setAttribute("y1", mT + pH); axis.setAttribute("y2", mT + pH);
+  axis.setAttribute("stroke", "#475569");
+  svg.appendChild(axis);
+
+  const xMean = mL + ((mean - minR) / span) * pW;
+  const xMed  = mL + ((median - minR) / span) * pW;
+
+  const lMean = document.createElementNS(ns, "line");
+  lMean.setAttribute("x1", xMean); lMean.setAttribute("x2", xMean);
+  lMean.setAttribute("y1", mT); lMean.setAttribute("y2", mT + pH);
+  lMean.setAttribute("stroke", "#1d4ed8"); lMean.setAttribute("stroke-width", "2");
+  svg.appendChild(lMean);
+
+  const lMed = document.createElementNS(ns, "line");
+  lMed.setAttribute("x1", xMed); lMed.setAttribute("x2", xMed);
+  lMed.setAttribute("y1", mT); lMed.setAttribute("y2", mT + pH);
+  lMed.setAttribute("stroke", "#dc2626"); lMed.setAttribute("stroke-width", "2");
+  lMed.setAttribute("stroke-dasharray", "4,3");
+  svg.appendChild(lMed);
+
+  const tMin = document.createElementNS(ns, "text");
+  tMin.setAttribute("x", mL); tMin.setAttribute("y", H - 8);
+  tMin.setAttribute("font-size", "10"); tMin.setAttribute("fill", "#475569");
+  tMin.textContent = Math.round(minR / 1000) + "k€";
+  svg.appendChild(tMin);
+
+  const tMax = document.createElementNS(ns, "text");
+  tMax.setAttribute("x", mL + pW); tMax.setAttribute("y", H - 8);
+  tMax.setAttribute("text-anchor", "end"); tMax.setAttribute("font-size", "10"); tMax.setAttribute("fill", "#475569");
+  tMax.textContent = Math.round(maxR / 1000) + "k€";
+  svg.appendChild(tMax);
+
+  const tTitle = document.createElementNS(ns, "text");
+  tTitle.setAttribute("x", mL + pW / 2); tTitle.setAttribute("y", H - 8);
+  tTitle.setAttribute("text-anchor", "middle"); tTitle.setAttribute("font-size", "10.5"); tTitle.setAttribute("fill", "#475569");
+  tTitle.textContent = "Revenu moyen des carreaux (pondéré pop.)";
+  svg.appendChild(tTitle);
+}
+
+// ---------- WATERFALL & TABLEAUX M4 ----------
+function renderWaterfall(city) {
+  const mKey = document.getElementById("wf-model").value;
+  const beta = DATA.coefs[mKey];
+  const container = document.getElementById("wf-container");
+  container.innerHTML = "";
+  if (!beta) return;
+
+  const items = [];
+  if (beta["(Intercept)"] !== undefined) {
+    items.push({ label: "Intercept (β₀)", val: beta["(Intercept)"] });
+  }
+
+  Object.keys(VAR_LABELS).forEach(k => {
+    if (beta[k] !== undefined && city.x[k] !== undefined) {
+      items.push({ label: VAR_LABELS[k], val: beta[k] * city.x[k] });
     }
   });
-  const fe = coefs['region_acad'+c.reg];
-  if (fe != null) parts.push({l:'FE '+c.reg, v:fe, kind:(fe>=0?'pos':'neg')});
-  return parts;
-}
-function waterfallSVG(parts, totalLabel){
-  let cum = 0;
-  const bars = parts.map(p => { const s0 = cum; cum += p.v; return {l:p.l, s:s0, e:cum, v:p.v, kind:p.kind, xval:p.xval, beta:p.beta}; });
-  const total = cum;
-  bars.push({l:totalLabel, s:0, e:total, v:total, kind:'total'});
-  const W=860, H=320, padL=56, padR=12, padT=16, padB=96;
-  const vals = [0];
-  bars.forEach(b => { vals.push(b.s, b.e); });
-  let mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
-  if (mx - mn < 1e-9) { mx = mn + 1; }
-  const pad = (mx - mn) * 0.08; mn -= pad; mx += pad;
-  const y = v => padT + (mx - v) / (mx - mn) * (H - padT - padB);
-  const n = bars.length, slot = (W - padL - padR) / n, bw = Math.max(8, slot * 0.72);
-  let s = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:880px;background:#fbfbfc;border:1px solid #eee;border-radius:8px">';
-  for (let i = 0; i <= 4; i++) {
-    const v = mn + (mx - mn) * i / 4, yy = y(v);
-    s += '<line x1="'+padL+'" y1="'+yy+'" x2="'+(W-padR)+'" y2="'+yy+'" stroke="#e5e7eb"/>';
-    s += '<text x="'+(padL-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#6b7280">'+fmt(v,2)+'</text>';
-  }
-  const xs = [];
-  bars.forEach((b, i) => { xs.push(padL + i*slot + (slot-bw)/2); });
-  let prevE = null, prevX = null;
-  bars.forEach((b, i) => {
-    const x = xs[i];
-    const yTop = y(Math.max(b.s, b.e)), h = Math.max(Math.abs(y(b.s) - y(b.e)), 1);
-    const fill = b.kind==='total' ? '#1f2a44' : b.kind==='base' ? '#9ca3af' : (b.v >= 0 ? '#2e7d32' : '#c62828');
-    const tip = b.kind==='total'
-      ? b.l + ' = ' + fmt(b.v, 3)
-      : b.l + ' : β=' + fmt(b.beta,3) + (b.xval!=null ? ' × x=' + fmt(b.xval,3) : '') + ' → contribution ' + fmt(b.v,3) + ' (cumul ' + fmt(b.e,3) + ')';
-    s += '<rect x="'+x+'" y="'+yTop+'" width="'+bw+'" height="'+h+'" fill="'+fill+'"><title>'+esc(tip)+'</title></rect>';
-    if (prevE != null) s += '<line x1="'+prevX+'" y1="'+y(prevE)+'" x2="'+x+'" y2="'+y(prevE)+'" stroke="#9ca3af" stroke-dasharray="3,2"/>';
-    s += '<text x="'+(x+bw/2)+'" y="'+(H-padB+14)+'" text-anchor="end" font-size="10" fill="#374151" transform="rotate(-33 '+(x+bw/2)+' '+(H-padB+14)+')">'+esc(b.l)+'</text>';
-    prevE = b.e; prevX = x + bw;
+
+  const regKey = Object.keys(beta).find(k => k.includes(city.reg));
+  const feVal = regKey ? beta[regKey] : 0;
+  items.push({ label: `FE (${city.reg.replace(/_/g, " ")})`, val: feVal });
+
+  const eta = items.reduce((s, it) => s + it.val, 0);
+  const maxAbs = Math.max(1, ...items.map(it => Math.abs(it.val)));
+
+  document.getElementById("wf-sum").textContent =
+    mKey === "hurdle_zero"
+      ? `η = ${fmt(eta, 2)} → P(y>0) = ${fmt(1 / (1 + Math.exp(-eta)), 3)}`
+      : `η = ${fmt(eta, 2)} → exp(η) = ${fmt(Math.exp(eta), 2)}`;
+
+  items.forEach(it => {
+    const pct = Math.min(48, (Math.abs(it.val) / maxAbs) * 48);
+    const left = it.val >= 0 ? 50 : (50 - pct);
+    const color = it.val >= 0 ? "#15803d" : "#b91c1c";
+
+    const row = document.createElement("div");
+    row.className = "wf-row";
+    row.innerHTML = `
+      <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${it.label}">${it.label}</div>
+      <div class="wf-track">
+        <div class="wf-zero"></div>
+        <div class="wf-bar" style="left:${left}%;width:${pct}%;background:${color};"></div>
+      </div>
+      <div class="num" style="color:${color};font-weight:600;">${it.val >= 0 ? "+" : ""}${fmt(it.val, 2)}</div>
+    `;
+    container.appendChild(row);
   });
-  s += '<line x1="'+padL+'" y1="'+y(0)+'" x2="'+(W-padR)+'" y2="'+y(0)+'" stroke="#6b7280"/>';
-  s += '</svg>';
-  return {svg:s, total:total};
 }
 
-function renderWaterfall(c){
-  const sel = document.getElementById('partSel');
-  const key = sel.value;
-  const parts = computeParts(key, c);
-  const isZero = (key === 'hurdle_zero');
-  const wf = waterfallSVG(parts, isZero ? 'logit(π)' : 'log μ');
-  let sum = '';
-  if (key === 'pois_count') {
-    const mu = Math.exp(wf.total);
-    sum = 'log μ = <b>'+fmt(wf.total,3)+'</b> → μ = e^(log μ) = <b>'+fmt(mu,3)+'</b> collèges privés prédits (Poisson M4 ; prédiction affichée : '+fmt(c.preds.pois,3)+') — observé y = <b>'+c.y+'</b>.';
-  } else if (key === 'hurdle_count') {
-    const mu = Math.exp(wf.total);
-    const muzt = mu / (1 - Math.exp(-mu));
-    sum = 'log μ = <b>'+fmt(wf.total,3)+'</b> → μ = <b>'+fmt(mu,3)+'</b>, moyenne tronquée à zéro μ/(1−e^(−μ)) = <b>'+fmt(muzt,3)+'</b>.';
-  } else {
-    const pi = 1 / (1 + Math.exp(-wf.total));
-    const hc = computeParts('hurdle_count', c);
-    let tot = 0; hc.forEach(p => tot += p.v);
-    const mu = Math.exp(tot), muzt = mu / (1 - Math.exp(-mu));
-    sum = 'logit(π) = <b>'+fmt(wf.total,3)+'</b> → π = P(y=0) = <b>'+fmt(pi,3)+'</b> → E[y] hurdle = (1−π)·μ/(1−e^(−μ)) = <b>'+fmt((1-pi)*muzt,3)+'</b> (prédiction affichée : '+fmt(c.preds.hurdle_pois,3)+') — observé y = <b>'+c.y+'</b>.';
-  }
-  document.getElementById('wf').innerHTML = wf.svg;
-  document.getElementById('wfsum').innerHTML = sum
-    + '<div class="contrib-note">Vert = le paramètre pousse la prédiction à la hausse, rouge à la baisse. Survolez une barre pour voir β, la valeur x de la ville et la contribution β·x. L\u2019intercept et la FE régionale sont des constantes pour la ville.</div>';
+function renderTables(city) {
+  const tbodyP = document.getElementById("pred-tbody");
+  tbodyP.innerHTML = "";
+  DATA.models.forEach(m => {
+    const p = city.preds[m.k];
+    const res = (p !== null && p !== undefined) ? (city.y - p) : null;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><strong>${m.l}</strong></td>
+      <td class="num">${p !== null ? fmt(p, 2) : "Non convergé"}</td>
+      <td class="num" style="color:${res > 0 ? '#15803d' : res < 0 ? '#b91c1c' : '#64748b'}">
+        ${res !== null ? (res >= 0 ? "+" : "") + fmt(res, 2) : "—"}
+      </td>
+    `;
+    tbodyP.appendChild(tr);
+  });
+
+  const c = city.ctrl;
+  const rows = [
+    ["log(Population)", fmt(c.lp, 3)],
+    ["log(Revenu moyen)", fmt(c.lr, 3)],
+    ["Taux de pauvreté", fmt(c.tp, 1) + " %"],
+    ["Collèges publics (ville)", fmt(c.np, 0)],
+    ["Distance collège public", fmt(c.dp, 2) + " km"],
+    ["Collèges privés < 5 km (voisins)", fmt(c.p5, 0)]
+  ];
+  const tbodyC = document.getElementById("ctrl-tbody");
+  tbodyC.innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="num"><strong>${r[1]}</strong></td></tr>`).join("");
 }
 
-function select(code){
-  DATA._sel = code;
-  renderList(document.getElementById('search').value);
-  const c = DATA.cities.find(x => x.c===code); if(!c) return;
-  const p = document.getElementById('panel');
+// ---------- SELECTION VILLE ----------
+function selectCity(city) {
+  currentCity = city;
+  document.getElementById("c-title").textContent = `${city.n} (${city.c})`;
+  document.getElementById("c-sub").textContent =
+    `Département ${city.dep} • Académie de ${city.aca} • Région académique : ${city.reg.replace(/_/g, " ")}`;
+  document.getElementById("c-pop").textContent = city.pop.toLocaleString("fr-FR");
+  document.getElementById("c-y").textContent = city.y;
+  document.getElementById("c-ypois").textContent = fmt(city.preds.pois, 2);
+  document.getElementById("c-ncells").textContent = (city.cells || []).length;
 
-  let html = '<div class="card"><h3>'+esc(c.n)+' <small style="color:#6b7280">('+c.c+')</small></h3>'
-    + '<div class="meta"><span>Département : <b>'+esc(c.dep)+'</b></span><span>Académie : <b>'+esc(c.aca)+'</b></span>'
-    + '<span>Région académique : <b>'+esc(c.reg)+'</b></span><span>Population : <b>'+fmt(c.pop,0)+'</b></span>'
-    + '<span>Carreaux 200 m : <b>'+c.cells.length+'</b></span></div></div>';
-
-  // ---- carte des carreaux ----
-  const cells = c.cells;
-  const maxdx = Math.max.apply(null, cells.map(x=>x[0]))+1;
-  const maxdy = Math.max.apply(null, cells.map(x=>x[1]))+1;
-  const s = Math.max(2, Math.min(Math.floor(620/maxdx), Math.floor(440/maxdy), 16));
-  const W = maxdx*s, H = maxdy*s;
-  let rects = '';
-  cells.forEach(cl => {
-    const fill = cl[2]>=0 ? PALETTE[cl[2]] : '#d1d5db';
-    const tip = 'revenu moyen : ' + (cl[3]==null?'n.d.':fmt(cl[3],0)+' €') + ' — pop : ' + (cl[4]==null?'n.d.':fmt(cl[4],0));
-    rects += '<rect x="'+(cl[0]*s)+'" y="'+(cl[1]*s)+'" width="'+s+'" height="'+s+'" fill="'+fill+'"><title>'+tip+'</title></rect>';
-  });
-  const g = 'linear-gradient(90deg,'+PALETTE.join(',')+')';
-  html += '<div class="card"><h3>Carreaux Filosofi 200 m de la ville (arrondissements agrégés : Paris 75056, Lyon 69123, Marseille 13055)</h3>'
-    + '<svg id="map" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+rects+'</svg>'
-    + '<div class="legend"><span>pauvre</span><div class="grad" style="background:'+g+'"></div><span>riche</span>'
-    + '<span>(déciles nationaux du revenu moyen par carreau : min '+fmt(DATA.rev.min,0)+' € — médiane '+fmt(DATA.rev.med,0)+' € — max '+fmt(DATA.rev.max,0)+' € ; gris = revenu non renseigné)</span></div></div>';
-
-  // ---- indicateurs ----
-  html += '<div class="card"><h3>Indicateurs de ségrégation (modèle M4) et place dans la distribution des 925 villes</h3><table class="ind">';
-  INDS.forEach(ind => {
-    const o = c.ind[ind.k];
-    const top = Math.max(0, Math.round(100-o.p));
-    html += '<tr><td style="width:34%">'+ind.label+'</td><td style="width:12%"><b>'+fmt(o.v,3)+'</b></td>'
-      + '<td style="width:14%" class="pct">P'+fmt(o.p,0)+' <span style="color:#6b7280;font-weight:400">(top '+top+' %)</span></td>'
-      + '<td></td></tr>';
-  });
-  html += '</table><div id="hists"></div></div>';
-
-  // ---- contrôles ----
-  const ct = c.ctrl;
-  html += '<div class="card"><h3>Contrôles (M4)</h3><table class="ctrl"><tr>'
-    + '<td>log population</td><td><b>'+fmt(ct.lp,2)+'</b></td><td>log revenu moyen</td><td><b>'+fmt(ct.lr,2)+'</b></td></tr>'
-    + '<tr><td>taux de pauvreté (%)</td><td><b>'+fmt(ct.tp,1)+'</b></td><td>collèges publics</td><td><b>'+fmt(ct.np,0)+'</b></td></tr>'
-    + '<tr><td>dist. collège public (km)</td><td><b>'+fmt(ct.dp,2)+'</b></td><td>privés &lt; 5 km (autres villes)</td><td><b>'+fmt(ct.p5,0)+'</b></td></tr></table></div>';
-
-  // ---- observé vs prédit ----
-  const preds = DATA.models.map(m => ({l:m.l, v:c.preds[m.k]})).filter(o => o.v!=null);
-  const rows = [{l:'OBSERVÉ y', v:c.y, obs:true}].concat(preds);
-  const mx = Math.max.apply(null, rows.map(r=>r.v)) || 1;
-  html += '<div class="card"><h3>Collèges privés : observé vs prédits</h3><div class="bars">';
-  rows.forEach(r => {
-    html += '<div class="bar-row"><span>'+esc(r.l)+'</span><div class="bar-track"><div class="bar-fill'+(r.obs?' obs':'')+'" style="width:'+(r.v/mx*100)+'%"></div></div><span class="val">'+fmt(r.v, r.v<10?2:1)+'</span></div>';
-  });
-  html += '</div></div>';
-
-  // ---- décomposition de la prédiction (waterfall) ----
-  let selHtml = '<select id="partSel">';
-  PARTS.forEach(pt => { selHtml += '<option value="'+pt.k+'">'+pt.l+'</option>'; });
-  selHtml += '</select>';
-  html += '<div class="card"><h3>Décomposition de la prédiction — contribution de chaque paramètre (β·x)</h3>'
-    + selHtml + '<div id="wf"></div><div id="wfsum" class="wfsum"></div></div>';
-
-  p.innerHTML = html;
-
-  const hd = document.getElementById('hists');
-  INDS.forEach(ind => {
-    const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:34% 1fr;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:#6b7280';
-    row.innerHTML = '<span>'+ind.label.split('—')[0].trim()+'</span>';
-    row.appendChild(hist(ind.k, c.ind[ind.k].p));
-    hd.appendChild(row);
+  ["m", "e", "t", "w"].forEach(k => {
+    document.getElementById(`val-${k}`).textContent = fmt(city.ind[k].v, 4);
+    document.getElementById(`pct-${k}`).textContent = `Percentile : ${fmt(city.ind[k].p, 1)} %`;
   });
 
-  document.getElementById('partSel').addEventListener('change', () => renderWaterfall(c));
-  renderWaterfall(c);
-  window.scrollTo({top:0});
+  drawMaps(city);
+  drawTheilLorenz(city);
+  drawSkewHist(city);
+  renderWaterfall(city);
+  renderTables(city);
+  renderList();
 }
 
-document.getElementById('search').addEventListener('input', e => renderList(e.target.value));
-renderList('');
-if (DATA.cities.length) select(DATA.cities[0].c);
+// ---------- EVENEMENTS ----------
+document.getElementById("search").addEventListener("input", renderList);
+document.getElementById("scale-mode").addEventListener("change", () => { if (currentCity) drawMaps(currentCity); });
+document.getElementById("wf-model").addEventListener("change", () => { if (currentCity) renderWaterfall(currentCity); });
+
+document.querySelectorAll(".sort-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".sort-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentSort = btn.dataset.sort;
+    renderList();
+  });
+});
+
+// Ouverture par défaut sur Rennes (35238)
+const defaultCity = DATA.cities.find(c => c.c === "35238") || DATA.cities[0];
+if (defaultCity) selectCity(defaultCity);
 </script>
 </body>
 </html>

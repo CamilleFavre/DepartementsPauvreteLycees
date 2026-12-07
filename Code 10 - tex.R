@@ -111,7 +111,7 @@ section("TABLE 2 - Descriptives (raw units, before scale)", {
   raw_map <- c(z_theil = "theil_revenu", z_moran = "moran_I_rev",
                z_exposition_riches = "exposition_riches", z_polarisation = "polarisation")
   raw_lab <- c(theil_revenu = "Theil $T_c$", moran_I_rev = "Moran $I_c$",
-               exposition_riches = "Exposure $P_{xx,c}$", polarisation = "Wolfson $W_c$")
+               exposition_riches = "Exposure $P_{xx,c}$", polarisation = "Skewness $W_c$")
   
   vars_m4  <- setdiff(all.vars(formules$M4), c("y", "region_acad"))
   vars_raw <- unname(ifelse(vars_m4 %in% names(raw_map), raw_map[vars_m4], vars_m4))
@@ -179,7 +179,7 @@ section("TABLEAU 4 - Régions académiques", {
 
 # ================= TABLEAUX 5-6 : coefficients M4 + FE + LRT ====================
 section("TABLEAUX 5-6 - Coefficients M4 (SE cluster, IRR, IC95) et FE", {
-  V_cl <- vcovCL(m_p, cluster = d_mod$region_acad, type = "HC1")
+  V_cl <- vcovCL(m_p, cluster = d_mod$dept, type = "HC1")
   ct_p <- coeftest(m_p, vcov. = V_cl)
   ct_num <- data.frame(Variable = rownames(ct_p), beta = ct_p[,1], se = ct_p[,2],
                        z = ct_p[,3], p = ct_p[,4], irr = exp(ct_p[,1]),
@@ -190,7 +190,7 @@ section("TABLEAUX 5-6 - Coefficients M4 (SE cluster, IRR, IC95) et FE", {
   m3  <- glm(formules$M3, family = poisson, data = d_mod)
   lrt <- anova(m3, m_p, test = "Chisq")
   lr_stat <- lrt$Deviance[2]; lr_df <- lrt$Df[2]; lr_p <- lrt[["Pr(>Chi)"]][2]
-  note5 <- paste0("SE clusterisées par région académique (HC1), N = ", nrow(d_mod),
+  note5 <- paste0("SE clusterisées par DÉPARTEMENT (HC1, G = 96), N = ", nrow(d_mod),
                   ". LRT des FE (M3 vs M4) : $\\chi^2(", lr_df, ") = ", f1(lr_stat), "$, p ", fmtp(lr_p), ".")
   hf <- ct_num[!grepl("^region_acad", ct_num$Variable), ]
   fe <- ct_num[ grepl("^region_acad", ct_num$Variable), ]; fe <- fe[order(-fe$irr), ]
@@ -221,21 +221,26 @@ section("TABLEAU 7 - Stabilité des coefficients de ségrégation", {
           "Coefficients de ségrégation selon le modèle", "tab:stab", note = note7)
 })
 
-# ================= TABLEAU 8 : AIC / BIC ========================================
-section("TABLEAU 8 - Comparaison des modèles", {
+# ================= TABLE 8 : AIC / BIC + predicted zeros ==========================
+section("TABLE 8 - Model comparison", {
   aics <- sapply(modeles, AIC)
   nb2_deg <- !is.null(modeles$NB2) && (is.null(modeles$NB2$theta) || !is.finite(modeles$NB2$theta) || modeles$NB2$theta > 1e6)
   zinb_sing <- !is.null(modeles$ZINB) && any(is.na(coef(modeles$ZINB)))
   aics_ok <- aics; if (nb2_deg && "NB2" %in% names(aics_ok)) aics_ok["NB2"] <- NA_real_
   best <- names(which.min(aics_ok))
-  ta <- data.frame(Modèle = esc(names(modeles)), AIC = f1(aics),
+  # predicted zeros (y = 0) from tab_freq
+  tf0 <- as.data.frame(tab_freq)
+  if (!"y" %in% names(tf0)) tf0 <- data.frame(y = rownames(tab_freq), tf0)
+  row0 <- which(as.numeric(tf0$y) == 0)[1]
+  pred0 <- sapply(names(modeles), function(m) if (m %in% names(tf0)) f1(tf0[[m]][row0]) else "--")
+  ta <- data.frame(Model = esc(names(modeles)), AIC = f1(aics),
                    BIC = f1(sapply(modeles, BIC)), logLik = f1(sapply(modeles, logLik)),
-                   stringsAsFactors = FALSE)
+                   `Predicted zeros` = pred0, stringsAsFactors = FALSE)
   note8 <- paste0(
-    if (nb2_deg) "NB2 dégénéré (theta -> inf, coefficients = Poisson) : son AIC est un artefact numérique, modèle écarté. " else "",
-    if (zinb_sing) "ZINB numériquement singulier (SE = NA), modèle écarté. " else "",
-    "Meilleur modèle retenu : ", best, " (AIC = ", f1(aics_ok[best]), ").")
-  tex_tab(ta, c("Modèle", "AIC", "BIC", "logLik"), "lrrr", "Critères d'information (AIC / BIC)", "tab:aic", note = note8)
+    if (nb2_deg) "NB2 degenerate (theta -> inf, coefficients = Poisson): its AIC is a numerical artefact, model discarded. " else "",
+    if (zinb_sing) "ZINB numerically singular (SE = NA), model discarded. " else "",
+    "Observed zeros: 362 (39.1\\%). Best model by AIC: ", best, " (AIC = ", f1(aics_ok[best]), ").")
+  tex_tab(ta, c("Model", "AIC", "BIC", "logLik", "Predicted zeros"), "lrrrr", "Information criteria (AIC / BIC) and predicted zeros", "tab:aic", note = note8)
 })
 
 # ================= TABLEAU 9 : fréquences observées vs prédites (y entiers) ====
@@ -325,7 +330,7 @@ cat("\n% ============================================================\n")
 cat("% TABLEAU : prédictions aux quantiles de la polarisation (M4)\n")
 cat("% ============================================================\n")
 cat("\\begin{table}[htbp]\n  \\centering\n  \\small\n")
-cat("  \\caption{Predicted number of private collèges at quantiles of the Wolfson polarization index $W$ (controls at their median, region-academy FE at the reference level).}\n")
+cat("  \\caption{Predicted number of private collèges at quantiles of the polarization index $W$ (controls at their median, region-academy FE at the reference level).}\n")
 cat("  \\label{tab:predpol}\n  \\begin{tabular}{lrrrr}\n    \\toprule\n")
 cat("    Pol. $W$ (z) & raw $W$ & $\\widehat{E[y]}$ Poisson & $\\widehat{E[y]}$ Hurdle & $\\widehat{P}(y>0)$ \\\\\\\\\n")
 cat("    \\midrule\n")
@@ -506,7 +511,7 @@ section("TABLE CT - Cameron-Trivedi (grouped)", {
     cat("    Clustering & $G$ & \\multicolumn{2}{c}{NB2: $g(\\mu)=\\mu^2$ (trafo=2)} & \\multicolumn{2}{c}{NB1: $g(\\mu)=\\mu$ (trafo=1)} \\\\\n")
     cat("    \\cmidrule(lr){3-4} \\cmidrule(lr){5-6}\n    & & $z$ & $p$ & $z$ & $p$ \\\\\n")
   }
-  cat("    \\midrule\n")
+  cat("    \\midrule\n") 
   for (i in seq_len(nrow(wide))) {
     r <- wide[i, ]
     line <- paste0("    ", r$Clustering, " & ", f0(r$G), " & ",
