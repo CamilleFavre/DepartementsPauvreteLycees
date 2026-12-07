@@ -1,5 +1,5 @@
 # =====================================================================
-# CODE 2d - 3 INDICATEURS DE SÉGRÉGATION SPATIALE POUR RENNES (35001)
+# CODE 2d - 3 INDICATEURS DE SÉGRÉGATION SPATIALE POUR RENNES (35238)
 # Mise en page : 2 graphiques en haut, 1 en bas (patchwork)
 #
 #   Haut gauche  : Moran's I   -> carte des quadrants LISA (Code 2)
@@ -37,7 +37,7 @@ candidats <- c(
 DOSSIER <- candidats[file.exists(file.path(candidats, "data_eco", "eco_dept_35.parquet"))][1]
 if (is.na(DOSSIER)) DOSSIER <- getwd()
 
-CODE_VILLE  <- "35001"   # Rennes
+CODE_VILLE  <- "35238"   # Rennes (code INSEE de la commune ; 35001 n'existe pas)
 DIST_VOISIN <- 285       # m : couvre les 8 voisins d'un carreau 200m
 K_KNN       <- 4         # voisins kNN pour carreaux isolés (Code 2)
 NSIM        <- 499       # permutations pour le Moran global (Code 2)
@@ -173,7 +173,7 @@ p_pol <- ggplot(rennes, aes(x = revenu_moyen, weight = ind)) +
 fig <- (p_moran + p_expo) / p_pol +
   plot_layout(heights = c(1, 0.8)) +
   plot_annotation(
-    title = "Rennes (35001) - les 3 indicateurs de ségrégation spatiale",
+    title = "Rennes (35238) - les 3 indicateurs de ségrégation spatiale",
     subtitle = sprintf("%d carreaux 200m Filosofi - mêmes définitions que Code 2 / Code 2c",
                        nrow(rennes)),
     theme = theme(plot.title = element_text(face = "bold", size = 14))
