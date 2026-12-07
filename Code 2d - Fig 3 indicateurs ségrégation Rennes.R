@@ -87,7 +87,10 @@ p_moran <- ggplot(rennes, aes(x = x_l93, y = y_l93, fill = quadrant)) +
                           moran_I, moran_p, NSIM, K_KNN),
        fill = "Quadrant") +
   theme_void() +
-  theme(legend.position = "bottom", plot.title = element_text(face = "bold", size = 11))
+  theme(legend.position = "bottom",
+        plot.title = element_text(face = "bold", size = 10),
+        plot.subtitle = element_text(size = 7.5),
+        legend.text = element_text(size = 7.5), legend.title = element_text(size = 8))
 
 # ---------------------------------------------------------------------
 # 3. SPATIAL INDICATOR 2: EXPOSURE Pxx — identical to Code 2c
@@ -118,7 +121,10 @@ p_expo <- ggplot(rennes, aes(x = x_l93, y = y_l93)) +
   labs(title = "Exposure to the rich Pxx — Massey & Denton  (SPATIAL)",
        subtitle = sprintf("Pxx = %.3f — top 25%% income, closed 285m neighbourhood", Pxx)) +
   theme_void() +
-  theme(legend.position = "bottom", plot.title = element_text(face = "bold", size = 11))
+  theme(legend.position = "bottom",
+        plot.title = element_text(face = "bold", size = 10),
+        plot.subtitle = element_text(size = 7.5),
+        legend.text = element_text(size = 7.5), legend.title = element_text(size = 8))
 
 # ---------------------------------------------------------------------
 # 4. DISTRIBUTIONAL INDICATORS (non-spatial): THEIL + SKEWNESS
@@ -158,7 +164,9 @@ p_theil <- ggplot(lorenz, aes(x = pop_cum, y = rev_cum)) +
        subtitle = sprintf("T = %.4f — overall income dispersion", T),
        x = "Cumulative share of population", y = "Cumulative share of income") +
   theme_minimal() +
-  theme(plot.title = element_text(face = "bold", size = 11))
+  theme(plot.title = element_text(face = "bold", size = 10),
+        plot.subtitle = element_text(size = 7.5),
+        axis.title = element_text(size = 8), axis.text = element_text(size = 7.5))
 
 # --- 4b. Skewness W = |mean - median| / SD (Code 2c, formerly "Wolfson") ---
 moy  <- sum(rennes$revenu_moyen * rennes$ind) / sum(rennes$ind)
@@ -173,14 +181,16 @@ p_skew <- ggplot(rennes, aes(x = revenu_moyen, weight = ind)) +
   geom_vline(xintercept = moy, color = "#d7301f", linetype = "dashed", linewidth = 1) +
   geom_vline(xintercept = med, color = "#225ea8", linetype = "dotdash", linewidth = 1) +
   annotate("text", x = moy, y = Inf, label = sprintf("mean = %.0f €", moy),
-           hjust = -0.05, vjust = 1.5, color = "#d7301f", size = 3.5) +
+           hjust = -0.05, vjust = 1.5, color = "#d7301f", size = 3) +
   annotate("text", x = med, y = Inf, label = sprintf("median = %.0f €", med),
-           hjust = 1.05, vjust = 3, color = "#225ea8", size = 3.5) +
+           hjust = 1.05, vjust = 3, color = "#225ea8", size = 3) +
   labs(title = "Skewness W = |mean − median| / SD  (DISTRIBUTIONAL)",
        subtitle = sprintf("W = %.3f — asymmetry of the income distribution", W),
        x = "Mean income per grid cell (€)", y = "Density (population-weighted)") +
   theme_minimal() +
-  theme(plot.title = element_text(face = "bold", size = 11))
+  theme(plot.title = element_text(face = "bold", size = 10),
+        plot.subtitle = element_text(size = 7.5),
+        axis.title = element_text(size = 8), axis.text = element_text(size = 7.5))
 
 # ---------------------------------------------------------------------
 # 5. ASSEMBLY: 2 SPATIAL ON TOP, 2 DISTRIBUTIONAL BELOW
@@ -191,11 +201,12 @@ fig <- (p_moran + p_expo) / (p_theil + p_skew) +
     title = "Rennes (35238): spatial vs. distributional inequality indicators",
     subtitle = sprintf("%d Filosofi 200m grid cells — same definitions as Code 2 / Code 2c",
                        nrow(rennes)),
-    theme = theme(plot.title = element_text(face = "bold", size = 14))
+    theme = theme(plot.title = element_text(face = "bold", size = 12),
+                  plot.subtitle = element_text(size = 9))
   )
 
 ggsave(file.path(DOSSIER, "fig_rennes_4_indicateurs.png"),
-       fig, width = 11, height = 9, dpi = 200, bg = "white")
+       fig, width = 9, height = 7.5, dpi = 200, bg = "white")
 
 print(sprintf("Moran I = %.4f (p = %.4f) | Pxx = %.4f | Theil T = %.4f | Skewness W = %.4f",
               moran_I, moran_p, Pxx, T, W))
